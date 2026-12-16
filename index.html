@@ -380,8 +380,8 @@
     }
 
     .side-drawer.open {
-      width: clamp(190px, 32vw, 290px);
-      min-width: clamp(190px, 32vw, 290px);
+      width: clamp(195px, 32vw, 295px);
+      min-width: clamp(195px, 32vw, 295px);
       opacity: 1;
       pointer-events: auto;
       border-left: 4px solid #000000;
@@ -394,7 +394,7 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 14px;
+      gap: 12px;
       overflow-y: auto;
     }
 
@@ -402,8 +402,7 @@
       border: 3px solid #0095ff;
       padding: 10px 10px 14px 10px;
       background: #ffffff;
-      flex: 1;
-      min-height: 180px;
+      min-height: 150px;
       display: flex;
       flex-direction: column;
     }
@@ -412,7 +411,7 @@
       text-align: center;
       font-size: clamp(15px, 2.5vw, 21px);
       font-weight: 500;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
       color: #000000;
     }
 
@@ -430,7 +429,72 @@
     .online-empty {
       color: #666666;
       font-size: 13px;
-      margin-top: 8px;
+      margin-top: 6px;
+    }
+
+    /* Кнопки личных чатов с пользователями в онлайне */
+    .dm-buttons-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: 100%;
+      flex: 1;
+    }
+
+    .dm-user-btn {
+      width: 100%;
+      min-height: 42px;
+      padding: 7px 10px;
+      background: #ffffff;
+      color: #000000;
+      border: 3px solid #0095ff;
+      border-radius: 0;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      font-size: clamp(14px, 2.2vw, 19px);
+      font-weight: 500;
+      line-height: 1.2;
+      text-align: center;
+      transition: border-width 0.12s ease, background 0.12s ease;
+    }
+
+    .dm-user-btn:hover {
+      background: #f2f9ff;
+    }
+
+    .dm-user-btn.active {
+      border-width: 6px;
+      padding: 4px 7px;
+      background: #e8f5ff;
+    }
+
+    .dm-label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: calc(100% - 34px);
+    }
+
+    .dm-unread-badge {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      min-width: 24px;
+      height: 24px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: #e60000;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: bold;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
     }
 
     .drawer-links {
@@ -438,6 +502,7 @@
       flex-direction: column;
       gap: 8px;
       width: 100%;
+      margin-top: auto;
     }
 
     .drawer-link-btn {
@@ -689,6 +754,8 @@
           </div>
         </div>
 
+        <div class="dm-buttons-list" id="dm-buttons-list"></div>
+
         <div class="drawer-links">
           <a class="drawer-link-btn" href="https://t.me/VLprojects_fun" target="_blank" rel="noopener noreferrer">t.me/VLprojects_fun</a>
           <a class="drawer-link-btn" href="https://maloslava001-wq.github.io/vlprojects/" target="_blank" rel="noopener noreferrer">VLprojects</a>
@@ -745,12 +812,22 @@
     let cloudBannedDevices = [];
     let cloudGuests = {};
     let cloudPresence = {};
+    let cloudDirectMessages = {};
+
+    let activeDmPeerKey = null;
+    let activeDmPeerNick = null;
+    let unreadDmIdsByPeer = {};
+    let dmSeenTimers = {};
 
     let activeDeleteMsgId = null;
     let deleteMenuHideTimer = null;
 
     function sanitizeKey(str) {
       return encodeURIComponent(str.trim().toLowerCase()).replace(/\./g, "%2E");
+    }
+
+    function getDmRoomKey(keyA, keyB) {
+      return [String(keyA), String(keyB)].sort().join("__");
     }
 
     function getDeviceId() {
@@ -848,7 +925,7 @@
       return `${dd}/${mm}/${yyyy}`;
     }
 
-    // ================= ШТОРКА И СПИСОК ОНЛАЙН =================
+    // ================= ШТОРКА, ОНЛАЙН И ЛИЧНЫЕ ЧАТЫ =================
     function toggleDrawer() {
       const drawer = document.getElementById("side-drawer");
       const handle = document.getElementById("drawer-handle");
@@ -856,6 +933,7 @@
       const isOpen = drawer.classList.toggle("open");
       handle.classList.toggle("open", isOpen);
       renderOnlineList();
+      renderDmButtons();
     }
 
     function setDrawerOpen(open) {
@@ -864,7 +942,189 @@
       if (!drawer || !handle) return;
       drawer.classList.toggle("open", open);
       handle.classList.toggle("open", open);
-      if (open) renderOnlineList();
+      if (open) {
+        renderOnlineList();
+        renderDmButtons();
+      }
+    }
+
+    function getActiveOnlinePeers() {
+      const now = Date.now();
+      const activeEntries = Object.entries(cloudPresence || {})
+        .filter(([, p]) => p && p.nick && (now - (p.lastSeen || 0) < ONLINE_TTL_MS))
+        .map(([pKey, p]) => ({ key: pKey, ...p }));
+
+      if (currentUser && currentUser.nick && currentUser.key) {
+        const exists = activeEntries.some(p => p.key === currentUser.key || p.nick.toLowerCase() === currentUser.nick.toLowerCase());
+        if (!exists) {
+          let myRole = currentUser.isGuest ? "guest" : "user";
+          if (!currentUser.isGuest && cloudUsers[currentUser.key]) {
+            myRole = cloudUsers[currentUser.key].role || "user";
+          }
+          activeEntries.push({
+            key: currentUser.key,
+            nick: currentUser.nick,
+            role: myRole,
+            isGuest: !!currentUser.isGuest,
+            lastSeen: now
+          });
+        }
+      }
+
+      const rankOrder = { creator: 0, admin: 1, user: 2, guest: 3 };
+      activeEntries.sort((a, b) => {
+        const ra = rankOrder[a.role] ?? 2;
+        const rb = rankOrder[b.role] ?? 2;
+        if (ra !== rb) return ra - rb;
+        return a.nick.localeCompare(b.nick, "ru");
+      });
+
+      return activeEntries;
+    }
+
+    function getDmMessagesForPeer(peerKey) {
+      if (!currentUser || !currentUser.key || !peerKey) return [];
+      const roomKey = getDmRoomKey(currentUser.key, peerKey);
+      const rawRoom = cloudDirectMessages[roomKey] || {};
+      const now = Date.now();
+      const list = [];
+
+      Object.entries(rawRoom).forEach(([msgId, msg]) => {
+        if (!msg || !msg.ts) return;
+        if (now - msg.ts >= WEEK_MS) {
+          db.ref(`dms/${roomKey}/${msgId}`).remove();
+        } else {
+          list.push({ id: msgId, roomKey, ...msg });
+        }
+      });
+
+      list.sort((a, b) => a.ts - b.ts);
+      return list;
+    }
+
+    function syncUnreadDmMap() {
+      if (!currentUser || !currentUser.key) {
+        unreadDmIdsByPeer = {};
+        return;
+      }
+
+      const nextUnread = {};
+      Object.entries(cloudDirectMessages || {}).forEach(([roomKey, rawRoom]) => {
+        if (!rawRoom) return;
+        const parts = roomKey.split("__");
+        if (parts.length !== 2) return;
+        let peerKey = null;
+        if (parts[0] === currentUser.key) peerKey = parts[1];
+        else if (parts[1] === currentUser.key) peerKey = parts[0];
+        if (!peerKey || peerKey === currentUser.key) return;
+
+        Object.entries(rawRoom).forEach(([msgId, msg]) => {
+          if (!msg || !msg.fromKey || msg.fromKey === currentUser.key) return;
+          const seenBy = msg.seenBy || {};
+          if (!seenBy[currentUser.key]) {
+            if (!nextUnread[peerKey]) nextUnread[peerKey] = new Set();
+            nextUnread[peerKey].add(msgId);
+          }
+        });
+      });
+
+      if (activeDmPeerKey && nextUnread[activeDmPeerKey]) {
+        delete nextUnread[activeDmPeerKey];
+      }
+
+      unreadDmIdsByPeer = nextUnread;
+    }
+
+    async function markDmRoomAsRead(peerKey) {
+      if (!currentUser || !currentUser.key || !peerKey) return;
+      const roomKey = getDmRoomKey(currentUser.key, peerKey);
+      const rawRoom = cloudDirectMessages[roomKey] || {};
+
+      if (unreadDmIdsByPeer[peerKey]) {
+        delete unreadDmIdsByPeer[peerKey];
+        renderDmButtons();
+      }
+
+      const updates = {};
+      Object.entries(rawRoom).forEach(([msgId, msg]) => {
+        if (msg && msg.fromKey && msg.fromKey !== currentUser.key && (!msg.seenBy || !msg.seenBy[currentUser.key])) {
+          updates[`${msgId}/seenBy/${currentUser.key}`] = true;
+        }
+      });
+
+      if (Object.keys(updates).length > 0) {
+        try {
+          await db.ref("dms/" + roomKey).update(updates);
+        } catch (e) {
+          console.warn("DM seen update error:", e);
+        }
+      }
+    }
+
+    function toggleDmWithUser(peerKey, peerNick) {
+      if (!currentUser || !currentUser.key || !peerKey || peerKey === currentUser.key) return;
+
+      activeDeleteMsgId = null;
+      clearTimeout(deleteMenuHideTimer);
+
+      if (activeDmPeerKey === peerKey) {
+        activeDmPeerKey = null;
+        activeDmPeerNick = null;
+        renderDmButtons();
+        renderMessages();
+        updateInputPlaceholder();
+        return;
+      }
+
+      activeDmPeerKey = peerKey;
+      activeDmPeerNick = peerNick;
+
+      if (unreadDmIdsByPeer[peerKey]) {
+        delete unreadDmIdsByPeer[peerKey];
+      }
+
+      renderDmButtons();
+      renderMessages();
+      updateInputPlaceholder();
+      markDmRoomAsRead(peerKey);
+    }
+
+    function renderDmButtons() {
+      const wrap = document.getElementById("dm-buttons-list");
+      if (!wrap) return;
+      wrap.innerHTML = "";
+
+      if (!currentUser || !currentUser.key) return;
+
+      const peers = getActiveOnlinePeers().filter(p => p.key !== currentUser.key);
+      if (activeDmPeerKey && !peers.some(p => p.key === activeDmPeerKey)) {
+        activeDmPeerKey = null;
+        activeDmPeerNick = null;
+        updateInputPlaceholder();
+      }
+
+      peers.forEach(p => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "dm-user-btn" + (activeDmPeerKey === p.key ? " active" : "");
+        btn.onclick = () => toggleDmWithUser(p.key, p.nick);
+
+        const label = document.createElement("span");
+        label.className = "dm-label";
+        label.textContent = p.nick;
+        btn.appendChild(label);
+
+        const unreadSet = unreadDmIdsByPeer[p.key];
+        const unreadCount = unreadSet ? unreadSet.size : 0;
+        if (unreadCount > 0 && activeDmPeerKey !== p.key) {
+          const badge = document.createElement("span");
+          badge.className = "dm-unread-badge";
+          badge.textContent = String(unreadCount);
+          btn.appendChild(badge);
+        }
+
+        wrap.appendChild(btn);
+      });
     }
 
     async function pingPresence() {
@@ -898,36 +1158,9 @@
       const listEl = document.getElementById("online-list");
       if (!listEl) return;
 
-      const now = Date.now();
-      const activeEntries = Object.entries(cloudPresence || {})
-        .filter(([, p]) => p && p.nick && (now - (p.lastSeen || 0) < ONLINE_TTL_MS))
-        .map(([, p]) => p);
-
-      if (currentUser && currentUser.nick) {
-        const exists = activeEntries.some(p => p.nick.toLowerCase() === currentUser.nick.toLowerCase());
-        if (!exists) {
-          let myRole = currentUser.isGuest ? "guest" : "user";
-          if (!currentUser.isGuest && cloudUsers[currentUser.key]) {
-            myRole = cloudUsers[currentUser.key].role || "user";
-          }
-          activeEntries.push({
-            nick: currentUser.nick,
-            role: myRole,
-            isGuest: !!currentUser.isGuest,
-            lastSeen: now
-          });
-        }
-      }
-
-      const rankOrder = { creator: 0, admin: 1, user: 2, guest: 3 };
-      activeEntries.sort((a, b) => {
-        const ra = rankOrder[a.role] ?? 2;
-        const rb = rankOrder[b.role] ?? 2;
-        if (ra !== rb) return ra - rb;
-        return a.nick.localeCompare(b.nick, "ru");
-      });
-
+      const activeEntries = getActiveOnlinePeers();
       listEl.innerHTML = "";
+
       if (activeEntries.length === 0) {
         const empty = document.createElement("div");
         empty.className = "online-empty";
@@ -952,6 +1185,24 @@
     db.ref("presence").on("value", snap => {
       cloudPresence = snap.val() || {};
       renderOnlineList();
+      renderDmButtons();
+    });
+
+    db.ref("dms").on("value", snap => {
+      cloudDirectMessages = snap.val() || {};
+      syncUnreadDmMap();
+      renderDmButtons();
+
+      if (currentUser && !document.getElementById("chat-screen").classList.contains("hidden") && activeDmPeerKey) {
+        renderMessages();
+        clearTimeout(dmSeenTimers[activeDmPeerKey]);
+        const targetKey = activeDmPeerKey;
+        dmSeenTimers[targetKey] = setTimeout(() => {
+          if (activeDmPeerKey === targetKey) {
+            markDmRoomAsRead(targetKey);
+          }
+        }, 600);
+      }
     });
 
     window.addEventListener("beforeunload", () => {
@@ -964,6 +1215,7 @@
       cloudUsers = snap.val() || {};
       syncRememberedHint();
       renderOnlineList();
+      renderDmButtons();
       if (currentUser && !currentUser.isGuest) {
         updateHeaderUI(false);
         checkMuteAndBanState();
@@ -1002,11 +1254,11 @@
       list.sort((a, b) => a.ts - b.ts);
       cloudMessages = list;
 
-      if (activeDeleteMsgId && !cloudMessages.some(m => m.id === activeDeleteMsgId)) {
+      if (activeDeleteMsgId && !activeDmPeerKey && !cloudMessages.some(m => m.id === activeDeleteMsgId)) {
         activeDeleteMsgId = null;
       }
 
-      if (currentUser && !document.getElementById("chat-screen").classList.contains("hidden")) {
+      if (currentUser && !document.getElementById("chat-screen").classList.contains("hidden") && !activeDmPeerKey) {
         renderMessages();
       }
     });
@@ -1177,11 +1429,15 @@
       document.getElementById("chat-screen").classList.remove("hidden");
       window.scrollTo(0, 0);
 
+      activeDmPeerKey = null;
+      activeDmPeerNick = null;
       activeDeleteMsgId = null;
 
       updateClock();
       await pingPresence();
+      syncUnreadDmMap();
       renderOnlineList();
+      renderDmButtons();
       if (sysJoinText) {
         await addSystemMessage(sysJoinText);
       }
@@ -1201,6 +1457,7 @@
       presenceRenderInterval = setInterval(() => {
         if (!document.getElementById("chat-screen").classList.contains("hidden")) {
           renderOnlineList();
+          renderDmButtons();
         }
       }, 5000);
 
@@ -1224,6 +1481,9 @@
     async function logout() {
       const leavingUser = currentUser;
       currentUser = null;
+      activeDmPeerKey = null;
+      activeDmPeerNick = null;
+      unreadDmIdsByPeer = {};
       activeDeleteMsgId = null;
       clearTimeout(deleteMenuHideTimer);
       cmdHistory = [];
@@ -1249,6 +1509,7 @@
       }
 
       renderOnlineList();
+      renderDmButtons();
       document.getElementById("console-output").innerHTML = "";
       document.getElementById("chat-screen").classList.add("hidden");
       document.getElementById("console-screen").classList.add("hidden");
@@ -1319,6 +1580,16 @@
       }
     }
 
+    function updateInputPlaceholder() {
+      const input = document.getElementById("chat-input");
+      if (!input || input.disabled) return;
+      if (activeDmPeerKey && activeDmPeerNick) {
+        input.placeholder = `Личка с ${activeDmPeerNick}...`;
+      } else {
+        input.placeholder = "Написать сообщение...";
+      }
+    }
+
     async function sendMessage() {
       const input = document.getElementById("chat-input");
       const text = input.value.trim();
@@ -1336,39 +1607,61 @@
       input.focus();
 
       try {
-        await db.ref("messages").push({
-          type: "user",
-          nick: currentUser.nick,
-          role: role,
-          text: text,
-          ts: Date.now()
-        });
-        await addXP(1);
+        if (activeDmPeerKey) {
+          const roomKey = getDmRoomKey(currentUser.key, activeDmPeerKey);
+          const seenMap = {};
+          seenMap[currentUser.key] = true;
+          await db.ref("dms/" + roomKey).push({
+            fromKey: currentUser.key,
+            toKey: activeDmPeerKey,
+            nick: currentUser.nick,
+            role: role,
+            text: text,
+            ts: Date.now(),
+            seenBy: seenMap
+          });
+        } else {
+          await db.ref("messages").push({
+            type: "user",
+            nick: currentUser.nick,
+            role: role,
+            text: text,
+            ts: Date.now()
+          });
+          await addXP(1);
+        }
       } catch (e) {
         alert("Не удалось отправить сообщение в базу. Проверьте правила Firebase.");
       }
     }
 
-    function canDeleteMessage(msg) {
+    function canDeleteMessage(msg, isDm = false) {
       if (!currentUser || !msg || msg.type === "system") return false;
       const role = getCurrentRole();
       if (role === "creator" || role === "admin") return true;
+      if (isDm) {
+        return Boolean(msg.fromKey && msg.fromKey === currentUser.key);
+      }
       return Boolean(msg.nick && currentUser.nick && msg.nick.toLowerCase() === currentUser.nick.toLowerCase());
     }
 
-    async function deleteMessageById(msgId) {
+    async function deleteMessageById(msgId, dmRoomKey = null) {
       if (!msgId) return;
       activeDeleteMsgId = null;
       clearTimeout(deleteMenuHideTimer);
       try {
-        await db.ref("messages/" + msgId).remove();
+        if (dmRoomKey) {
+          await db.ref(`dms/${dmRoomKey}/${msgId}`).remove();
+        } else {
+          await db.ref("messages/" + msgId).remove();
+        }
       } catch (e) {
         alert("Не удалось удалить сообщение. Проверьте правила Firebase.");
       }
     }
 
-    function triggerMessageDoubleAction(msg) {
-      if (!canDeleteMessage(msg)) return;
+    function triggerMessageDoubleAction(msg, isDm = false) {
+      if (!canDeleteMessage(msg, isDm)) return;
       activeDeleteMsgId = (activeDeleteMsgId === msg.id) ? null : msg.id;
       clearTimeout(deleteMenuHideTimer);
       if (activeDeleteMsgId) {
@@ -1397,13 +1690,11 @@
       const now = Date.now();
       area.innerHTML = "";
 
-      appendSystemLine(area, "Сайт создан");
-      appendSystemLine(area, formatTodayDate());
+      if (activeDmPeerKey) {
+        appendSystemLine(area, `Личный чат: ${activeDmPeerNick || activeDmPeerKey}`);
+        const dmList = getDmMessagesForPeer(activeDmPeerKey);
 
-      cloudMessages.forEach(m => {
-        if (m.type === "system") {
-          appendSystemLine(area, m.text);
-        } else {
+        dmList.forEach(m => {
           const row = document.createElement("div");
           row.className = "msg-row";
 
@@ -1411,7 +1702,7 @@
           row.addEventListener("dblclick", (e) => {
             if (e.target.closest(".btn-delete-msg")) return;
             e.preventDefault();
-            triggerMessageDoubleAction(m);
+            triggerMessageDoubleAction(m, true);
           });
 
           row.addEventListener("pointerup", (e) => {
@@ -1420,13 +1711,20 @@
             if (nowTap - lastTapTime < 350) {
               e.preventDefault();
               lastTapTime = 0;
-              triggerMessageDoubleAction(m);
+              triggerMessageDoubleAction(m, true);
             } else {
               lastTapTime = nowTap;
             }
           });
 
-          if (now - m.ts < 5000) {
+          const isUnreadForMe = Boolean(
+            currentUser &&
+            m.fromKey &&
+            m.fromKey !== currentUser.key &&
+            (!m.seenBy || !m.seenBy[currentUser.key])
+          );
+
+          if (isUnreadForMe) {
             const dot = document.createElement("span");
             dot.className = "new-dot";
             row.appendChild(dot);
@@ -1447,21 +1745,87 @@
           row.appendChild(author);
           row.appendChild(body);
 
-          if (activeDeleteMsgId === m.id && canDeleteMessage(m)) {
+          if (activeDeleteMsgId === m.id && canDeleteMessage(m, true)) {
             const delBtn = document.createElement("button");
             delBtn.type = "button";
             delBtn.className = "btn-delete-msg";
             delBtn.textContent = "удалить";
             delBtn.onclick = (e) => {
               e.stopPropagation();
-              deleteMessageById(m.id);
+              deleteMessageById(m.id, m.roomKey);
             };
             row.appendChild(delBtn);
           }
 
           area.appendChild(row);
-        }
-      });
+        });
+      } else {
+        appendSystemLine(area, "Сайт создан");
+        appendSystemLine(area, formatTodayDate());
+
+        cloudMessages.forEach(m => {
+          if (m.type === "system") {
+            appendSystemLine(area, m.text);
+          } else {
+            const row = document.createElement("div");
+            row.className = "msg-row";
+
+            let lastTapTime = 0;
+            row.addEventListener("dblclick", (e) => {
+              if (e.target.closest(".btn-delete-msg")) return;
+              e.preventDefault();
+              triggerMessageDoubleAction(m, false);
+            });
+
+            row.addEventListener("pointerup", (e) => {
+              if (e.pointerType !== "touch" || e.target.closest(".btn-delete-msg")) return;
+              const nowTap = Date.now();
+              if (nowTap - lastTapTime < 350) {
+                e.preventDefault();
+                lastTapTime = 0;
+                triggerMessageDoubleAction(m, false);
+              } else {
+                lastTapTime = nowTap;
+              }
+            });
+
+            if (now - m.ts < 5000) {
+              const dot = document.createElement("span");
+              dot.className = "new-dot";
+              row.appendChild(dot);
+            }
+
+            let badge = "";
+            if (m.role === "creator") badge = ` <span class="role-creator">(Создатель)</span>`;
+            else if (m.role === "admin") badge = ` <span class="role-admin">(Админ)</span>`;
+
+            const author = document.createElement("span");
+            author.className = "msg-author";
+            author.innerHTML = `${escapeHtml(m.nick)}${badge}:`;
+
+            const body = document.createElement("span");
+            body.className = "msg-text";
+            body.textContent = " " + m.text;
+
+            row.appendChild(author);
+            row.appendChild(body);
+
+            if (activeDeleteMsgId === m.id && canDeleteMessage(m, false)) {
+              const delBtn = document.createElement("button");
+              delBtn.type = "button";
+              delBtn.className = "btn-delete-msg";
+              delBtn.textContent = "удалить";
+              delBtn.onclick = (e) => {
+                e.stopPropagation();
+                deleteMessageById(m.id, null);
+              };
+              row.appendChild(delBtn);
+            }
+
+            area.appendChild(row);
+          }
+        });
+      }
 
       const heightDelta = area.scrollHeight - prevScrollHeight;
       area.scrollTop = Math.max(0, prevScrollTop + (heightDelta > 0 ? heightDelta : 0));
@@ -1505,7 +1869,7 @@
 
       input.disabled = false;
       btn.disabled = false;
-      input.placeholder = "Написать сообщение...";
+      updateInputPlaceholder();
       return false;
     }
 
@@ -1528,6 +1892,7 @@
       document.getElementById("chat-screen").classList.remove("hidden");
       renderMessages();
       renderOnlineList();
+      renderDmButtons();
       window.scrollTo(0, 0);
     }
 
