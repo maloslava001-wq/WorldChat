@@ -1,0 +1,1365 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WorldChat — онлайн-чат с уровнями и терминалом от VL</title>
+  <meta name="description" content="WorldChat от VL — бесплатный браузерный чат с прокачкой уровней, входом без регистрации для гостей, званиями и консолью команд в стиле Windows.">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      background: #ffffff;
+      color: #000000;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ================= ЭКРАН ВХОДА ================= */
+    #auth-screen {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: #ffffff;
+      overflow-y: auto;
+    }
+
+    .logo {
+      font-size: clamp(44px, 9vw, 84px);
+      font-weight: 500;
+      letter-spacing: -1px;
+      display: flex;
+      align-items: center;
+      margin-bottom: 36px;
+      user-select: none;
+    }
+
+    .globe-o {
+      display: inline-block;
+      width: 0.72em;
+      height: 0.72em;
+      margin: 0 2px;
+      transform: translateY(0.05em);
+    }
+
+    .menu-buttons {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: 100%;
+      max-width: 340px;
+    }
+
+    .btn-box {
+      width: 100%;
+      padding: 10px 16px;
+      font-size: 18px;
+      background: #ffffff;
+      color: #000000;
+      border: 3px solid #000000;
+      border-radius: 4px;
+      cursor: pointer;
+      text-align: center;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .btn-box:hover {
+      background: #000000;
+      color: #ffffff;
+    }
+
+    .auth-form {
+      margin-top: 16px;
+      width: 100%;
+      max-width: 340px;
+      border: 3px solid #000000;
+      border-radius: 4px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: #fafafa;
+    }
+
+    .auth-form h3 {
+      font-size: 18px;
+      text-align: center;
+      margin-bottom: 4px;
+    }
+
+    .auth-form input {
+      padding: 10px;
+      font-size: 16px;
+      border: 2px solid #000000;
+      border-radius: 4px;
+      outline: none;
+    }
+
+    .auth-error {
+      color: #cc0000;
+      font-size: 13px;
+      text-align: center;
+      min-height: 16px;
+    }
+
+    /* ================= ЭКРАН ЧАТА (КОНЦЕПТ) ================= */
+    #chat-screen {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      background: #ffffff;
+    }
+
+    .chat-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: stretch;
+      min-height: 62px;
+      border-bottom: 5px solid #000000;
+      background: #ffffff;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 8px 16px;
+    }
+
+    .btn-logout {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      font-size: 20px;
+      color: #000000;
+      background: #ffffff;
+      border: none;
+      border-right: 2px solid #000000;
+      cursor: pointer;
+    }
+
+    .btn-logout:hover {
+      background: #f0f0f0;
+    }
+
+    .header-clock {
+      font-size: 15px;
+      color: #222222;
+      user-select: none;
+    }
+
+    .user-profile-box {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: flex-end;
+      min-width: 220px;
+      padding: 8px 18px 0 18px;
+      border-left: 5px solid #000000;
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.15s;
+    }
+
+    .user-profile-box:hover {
+      background: #f5f5f5;
+    }
+
+    .user-title-line {
+      font-size: 22px;
+      font-weight: 500;
+      line-height: 1.2;
+      margin-bottom: 6px;
+    }
+
+    .xp-bar-wrap {
+      width: 100%;
+      max-width: 240px;
+      height: 10px;
+      background: transparent;
+      overflow: hidden;
+    }
+
+    .xp-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: #0095ff;
+      transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .xp-bar-fill.flash {
+      background: #f1c40f;
+    }
+
+    .role-creator {
+      color: #d4a017;
+      font-weight: bold;
+    }
+
+    .role-admin {
+      color: #d92b2b;
+      font-weight: bold;
+    }
+
+    /* Лента сообщений */
+    .messages-area {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .msg-system {
+      text-align: center;
+      color: #333333;
+      font-size: 15px;
+      line-height: 1.35;
+      margin: 2px 0;
+    }
+
+    .msg-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 19px;
+      line-height: 1.35;
+      word-break: break-word;
+    }
+
+    .msg-author {
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .msg-text {
+      color: #000000;
+    }
+
+    .new-dot {
+      display: inline-block;
+      width: 11px;
+      height: 11px;
+      background: #e60000;
+      border-radius: 50%;
+      margin-right: 4px;
+      flex-shrink: 0;
+      opacity: 1;
+      transition: opacity 0.4s ease;
+    }
+
+    .new-dot.fade {
+      opacity: 0;
+    }
+
+    /* Нижняя строка ввода и кнопка "Отправить" как в концепте */
+    .chat-input-bar {
+      display: flex;
+      align-items: stretch;
+      height: 68px;
+      border-top: 5px solid #000000;
+      background: #ffffff;
+    }
+
+    .chat-input-bar input {
+      flex: 1;
+      padding: 12px 18px;
+      font-size: 20px;
+      color: #000000;
+      background: #ffffff;
+      border: none;
+      outline: none;
+      min-width: 0;
+    }
+
+    .chat-input-bar input::placeholder {
+      color: #666666;
+    }
+
+    .chat-input-bar button {
+      width: 28%;
+      min-width: 130px;
+      max-width: 340px;
+      padding: 10px 18px;
+      font-size: 26px;
+      font-weight: 400;
+      background: #0095ff;
+      color: #ffffff;
+      border: none;
+      border-left: 5px solid #000000;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .chat-input-bar button:hover:not(:disabled) {
+      background: #007ad1;
+    }
+
+    .chat-input-bar button:disabled,
+    .chat-input-bar input:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    /* ================= КОНСОЛЬ WINDOWS ================= */
+    #console-screen {
+      flex: 1;
+      background: #000000;
+      color: #00ff00;
+      font-family: "Consolas", "Courier New", monospace;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      padding: 14px;
+    }
+
+    .console-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #00ff00;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+    }
+
+    .console-title {
+      font-size: 15px;
+    }
+
+    .btn-exit-console {
+      background: #000000;
+      color: #00ff00;
+      border: 1px solid #00ff00;
+      padding: 5px 12px;
+      font-family: inherit;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .btn-exit-console:hover {
+      background: #00ff00;
+      color: #000000;
+    }
+
+    .console-output {
+      flex: 1;
+      overflow-y: auto;
+      font-size: 14px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      padding-bottom: 10px;
+    }
+
+    .console-line-err {
+      color: #ff4444;
+    }
+
+    .console-input-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-top: 1px solid #004400;
+      padding-top: 8px;
+    }
+
+    .console-prompt {
+      color: #00ff00;
+      font-weight: bold;
+    }
+
+    #console-input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: #00ff00;
+      font-family: inherit;
+      font-size: 15px;
+      outline: none;
+    }
+  </style>
+
+  <!-- Firebase Realtime Database (Compat SDK для простоты в одном HTML-файле) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+</head>
+<body>
+
+  <!-- 1. ЭКРАН ВХОДА -->
+  <div id="auth-screen">
+    <div class="logo">
+      W<svg class="globe-o" viewBox="0 0 100 100">
+        <circle cx="50" cy="50" r="44" fill="#1e50ff" stroke="#000000" stroke-width="10"/>
+        <path d="M26,34 Q42,20 55,32 T72,46 Q62,62 46,56 T26,34 Z" fill="#14d828"/>
+        <path d="M52,64 Q68,58 76,72 Q62,84 48,78 Z" fill="#14d828"/>
+        <path d="M22,56 Q34,54 36,68 Q26,74 20,66 Z" fill="#14d828"/>
+      </svg>rldChat
+    </div>
+
+    <div class="menu-buttons">
+      <button type="button" class="btn-box" onclick="loginAsGuest()">войти как гость</button>
+      <button type="button" class="btn-box" onclick="toggleForm('register')">Зарегистрироваться</button>
+      <button type="button" class="btn-box" onclick="toggleForm('login')">Войти</button>
+    </div>
+
+    <div id="form-register" class="auth-form hidden">
+      <h3>Регистрация</h3>
+      <input type="text" id="reg-nick" placeholder="Уникальный ник (2-16 символов)" maxlength="16">
+      <input type="text" id="reg-pin" placeholder="ПИН (5 знаков: цифры и латиница)" maxlength="5">
+      <div class="auth-error" id="reg-error"></div>
+      <button type="button" class="btn-box" onclick="handleRegister()">Создать аккаунт</button>
+    </div>
+
+    <div id="form-login" class="auth-form hidden">
+      <h3>Вход в аккаунт</h3>
+      <input type="text" id="login-nick" placeholder="Ваш ник" maxlength="16">
+      <input type="password" id="login-pin" placeholder="5-значный ПИН" maxlength="5">
+      <div class="auth-error" id="login-error"></div>
+      <button type="button" class="btn-box" onclick="handleLogin()">Войти в чат</button>
+    </div>
+  </div>
+
+  <!-- 2. ЭКРАН ЧАТА -->
+  <div id="chat-screen" class="hidden">
+    <div class="chat-header">
+      <div class="header-left">
+        <button type="button" class="btn-logout" onclick="logout()" title="Выйти из аккаунта">
+          <span>&#8618;</span><span>Войти</span>
+        </button>
+        <span class="header-clock" id="header-clock">14:28</span>
+      </div>
+      <div class="user-profile-box" onclick="openConsole()" title="Нажмите, чтобы открыть консоль">
+        <div class="user-title-line" id="header-user-info">Tester (lvl.1)</div>
+        <div class="xp-bar-wrap" id="header-xp-wrap">
+          <div class="xp-bar-fill" id="header-xp-fill"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="messages-area" id="messages-area"></div>
+
+    <div class="chat-input-bar">
+      <input type="text" id="chat-input" placeholder="Написать сообщение..." maxlength="300" onkeydown="if(event.key==='Enter') sendMessage()">
+      <button type="button" id="chat-send-btn" onclick="sendMessage()">Отправить</button>
+    </div>
+  </div>
+
+  <!-- 3. КОНСОЛЬ WINDOWS -->
+  <div id="console-screen" class="hidden">
+    <div class="console-header">
+      <span class="console-title">C:\WorldChat\System32\cmd.exe — Терминал</span>
+      <button type="button" class="btn-exit-console" onclick="closeConsole()">[X] Выйти в чат</button>
+    </div>
+    <div class="console-output" id="console-output"></div>
+    <div class="console-input-row">
+      <span class="console-prompt" id="console-prompt">VL&gt;</span>
+      <input type="text" id="console-input" autocomplete="off" placeholder="Введите /help для списка команд...">
+    </div>
+  </div>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyBLLK3JuS0VX_nQjYciUv91dBklfRc7a-c",
+      authDomain: "worldchat-c6755.firebaseapp.com",
+      databaseURL: "https://worldchat-c6755-default-rtdb.firebaseio.com",
+      projectId: "worldchat-c6755",
+      storageBucket: "worldchat-c6755.firebasestorage.app",
+      messagingSenderId: "447088888391",
+      appId: "1:447088888391:web:360792d2faae14a6ddbf62",
+      measurementId: "G-EMFC4V0SQ1"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const WEEK_MS = 7 * DAY_MS;
+    const CREATOR_NICK = "VL";
+
+    let currentUser = null;
+    let cmdHistory = [];
+    let cmdIndex = -1;
+    let onlineInterval = null;
+    let stateCheckInterval = null;
+    let dotRefreshInterval = null;
+    let clockInterval = null;
+
+    let cloudUsers = {};
+    let cloudMessages = [];
+    let cloudBannedDevices = [];
+    let cloudGuests = {};
+
+    function sanitizeKey(str) {
+      return encodeURIComponent(str.trim().toLowerCase()).replace(/\./g, "%2E");
+    }
+
+    function getDeviceId() {
+      let devId = localStorage.getItem("wc_device_token");
+      if (!devId) {
+        const raw = [
+          navigator.userAgent,
+          screen.width + "x" + screen.height,
+          Intl.DateTimeFormat().resolvedOptions().timeZone,
+          navigator.language
+        ].join("|");
+        let hash = 0;
+        for (let i = 0; i < raw.length; i++) {
+          hash = ((hash << 5) - hash) + raw.charCodeAt(i);
+          hash |= 0;
+        }
+        devId = "DEV-" + Math.abs(hash).toString(16).toUpperCase() + "-" + Math.floor(1000 + Math.random() * 9000);
+        localStorage.setItem("wc_device_token", devId);
+      }
+      return devId;
+    }
+
+    function getLoginAttempts() {
+      return JSON.parse(localStorage.getItem("wc_attempts") || "{}");
+    }
+    function saveLoginAttempts(att) {
+      localStorage.setItem("wc_attempts", JSON.stringify(att));
+    }
+
+    function findUserKey(nick) {
+      const target = nick.trim().toLowerCase();
+      return Object.keys(cloudUsers).find(k => {
+        const u = cloudUsers[k];
+        return u && u.nick && u.nick.toLowerCase() === target;
+      }) || null;
+    }
+
+    function isDeviceBanned() {
+      return cloudBannedDevices.includes(getDeviceId());
+    }
+
+    function updateClock() {
+      const el = document.getElementById("header-clock");
+      if (!el) return;
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, "0");
+      const mm = String(now.getMinutes()).padStart(2, "0");
+      el.textContent = `${hh}:${mm}`;
+    }
+
+    function formatTodayDate() {
+      const now = new Date();
+      const dd = String(now.getDate()).padStart(2, "0");
+      const mm = String(now.getMonth() + 1).padStart(2, "0");
+      const yyyy = now.getFullYear();
+      return `${dd}/${mm}/${yyyy}`;
+    }
+
+    db.ref("users").on("value", snap => {
+      cloudUsers = snap.val() || {};
+      if (currentUser && !currentUser.isGuest) {
+        updateHeaderUI(false);
+        checkMuteAndBanState();
+      }
+    });
+
+    db.ref("guests").on("value", snap => {
+      cloudGuests = snap.val() || {};
+      if (currentUser && currentUser.isGuest) {
+        checkMuteAndBanState();
+      }
+    });
+
+    db.ref("bannedDevices").on("value", snap => {
+      const val = snap.val();
+      cloudBannedDevices = Array.isArray(val) ? val : (val ? Object.values(val) : []);
+      if (currentUser) {
+        checkMuteAndBanState();
+      }
+    });
+
+    db.ref("messages").on("value", snap => {
+      const raw = snap.val() || {};
+      const now = Date.now();
+      const list = [];
+
+      Object.entries(raw).forEach(([key, msg]) => {
+        if (!msg || !msg.ts) return;
+        if (now - msg.ts >= WEEK_MS) {
+          db.ref("messages/" + key).remove();
+        } else {
+          list.push({ id: key, ...msg });
+        }
+      });
+
+      list.sort((a, b) => a.ts - b.ts);
+      cloudMessages = list;
+      if (currentUser && !document.getElementById("chat-screen").classList.contains("hidden")) {
+        renderMessages();
+      }
+    });
+
+    function toggleForm(type) {
+      document.getElementById("reg-error").textContent = "";
+      document.getElementById("login-error").textContent = "";
+      const regForm = document.getElementById("form-register");
+      const logForm = document.getElementById("form-login");
+      if (type === "register") {
+        logForm.classList.add("hidden");
+        regForm.classList.toggle("hidden");
+      } else {
+        regForm.classList.add("hidden");
+        logForm.classList.toggle("hidden");
+      }
+    }
+
+    function isValidPin(pin) {
+      return /^[A-Za-z0-9]{5}$/.test(pin);
+    }
+
+    async function loginAsGuest() {
+      if (isDeviceBanned()) {
+        alert("Ваше устройство заблокировано в WorldChat.");
+        return;
+      }
+      const num = Math.floor(1000 + Math.random() * 9000);
+      const guestNick = "Гость #" + num;
+      const gKey = sanitizeKey(guestNick);
+      const guestData = {
+        nick: guestNick,
+        isGuest: true,
+        deviceId: getDeviceId(),
+        muteUntil: 0
+      };
+
+      try {
+        await db.ref("guests/" + gKey).set(guestData);
+      } catch (e) {
+        console.warn("Firebase guest write error:", e);
+      }
+      currentUser = { nick: guestNick, key: gKey, isGuest: true };
+      await enterChat(guestNick + " зашел в чат");
+    }
+
+    async function handleRegister() {
+      const err = document.getElementById("reg-error");
+      err.textContent = "";
+
+      if (isDeviceBanned()) {
+        err.textContent = "Это устройство заблокировано.";
+        return;
+      }
+
+      const nick = document.getElementById("reg-nick").value.trim();
+      const pin = document.getElementById("reg-pin").value.trim();
+
+      if (!/^[A-Za-zА-Яа-яЁё0-9_]{2,16}$/.test(nick) || nick.toLowerCase().startsWith("гость")) {
+        err.textContent = "Ник: 2-16 букв/цифр (нельзя начинать с 'Гость').";
+        return;
+      }
+      if (!isValidPin(pin)) {
+        err.textContent = "ПИН должен быть ровно 5 символов (цифры и латиница).";
+        return;
+      }
+      if (findUserKey(nick)) {
+        err.textContent = "Этот ник уже занят!";
+        return;
+      }
+
+      const uKey = sanitizeKey(nick);
+      const isCreator = nick.toLowerCase() === CREATOR_NICK.toLowerCase();
+      const userData = {
+        nick: nick,
+        pin: pin,
+        xp: 0,
+        role: isCreator ? "creator" : "user",
+        banned: false,
+        muteUntil: 0,
+        deviceId: getDeviceId()
+      };
+
+      try {
+        await db.ref("users/" + uKey).set(userData);
+      } catch (e) {
+        err.textContent = "Ошибка сохранения в базу: проверьте правила Firebase.";
+        return;
+      }
+
+      cloudUsers[uKey] = userData;
+      currentUser = { nick: nick, key: uKey, isGuest: false };
+      await enterChat(nick + " зарегистрировался");
+    }
+
+    async function handleLogin() {
+      const err = document.getElementById("login-error");
+      err.textContent = "";
+
+      if (isDeviceBanned()) {
+        err.textContent = "Это устройство заблокировано.";
+        return;
+      }
+
+      const nickInput = document.getElementById("login-nick").value.trim();
+      const pinInput = document.getElementById("login-pin").value.trim();
+      const realKey = findUserKey(nickInput);
+
+      if (!realKey) {
+        err.textContent = "Аккаунт не найден.";
+        return;
+      }
+
+      const attempts = getLoginAttempts();
+      const rec = attempts[realKey] || { count: 0, lockUntil: 0 };
+      if (rec.lockUntil > Date.now()) {
+        const hrs = Math.ceil((rec.lockUntil - Date.now()) / (60 * 60 * 1000));
+        err.textContent = `Вход заблокирован на ~${hrs} ч. из-за 3 неверных попыток.`;
+        return;
+      }
+
+      const user = cloudUsers[realKey];
+      if (!user) {
+        err.textContent = "Аккаунт не найден.";
+        return;
+      }
+
+      if (user.banned) {
+        err.textContent = "Этот аккаунт забанен.";
+        return;
+      }
+
+      if (user.pin !== pinInput) {
+        rec.count += 1;
+        if (rec.count >= 3) {
+          rec.lockUntil = Date.now() + DAY_MS;
+          rec.count = 0;
+          attempts[realKey] = rec;
+          saveLoginAttempts(attempts);
+          err.textContent = "3 неверных попытки! Вход закрыт на 1 день.";
+        } else {
+          attempts[realKey] = rec;
+          saveLoginAttempts(attempts);
+          err.textContent = `Неверный ПИН. Осталось попыток: ${3 - rec.count}`;
+        }
+        return;
+      }
+
+      delete attempts[realKey];
+      saveLoginAttempts(attempts);
+
+      try {
+        await db.ref("users/" + realKey + "/deviceId").set(getDeviceId());
+      } catch (e) {
+        console.warn("Device update error:", e);
+      }
+
+      currentUser = { nick: user.nick, key: realKey, isGuest: false };
+      await enterChat(user.nick + " вошел в аккаунт");
+    }
+
+    async function enterChat(sysJoinText) {
+      document.getElementById("auth-screen").classList.add("hidden");
+      document.getElementById("console-screen").classList.add("hidden");
+      document.getElementById("chat-screen").classList.remove("hidden");
+
+      updateClock();
+      await addSystemMessage(sysJoinText);
+      renderMessages();
+      updateHeaderUI(false);
+      checkMuteAndBanState();
+
+      clearInterval(clockInterval);
+      clockInterval = setInterval(updateClock, 15000);
+
+      clearInterval(onlineInterval);
+      onlineInterval = setInterval(() => {
+        if (!currentUser || currentUser.isGuest) return;
+        addXP(1);
+      }, 3 * 60 * 1000);
+
+      clearInterval(stateCheckInterval);
+      stateCheckInterval = setInterval(checkMuteAndBanState, 2000);
+
+      clearInterval(dotRefreshInterval);
+      dotRefreshInterval = setInterval(() => {
+        if (!document.getElementById("chat-screen").classList.contains("hidden")) {
+          renderMessages();
+        }
+      }, 1000);
+    }
+
+    async function logout() {
+      const leavingUser = currentUser;
+      currentUser = null;
+      cmdHistory = [];
+      cmdIndex = -1;
+      clearInterval(onlineInterval);
+      clearInterval(stateCheckInterval);
+      clearInterval(dotRefreshInterval);
+      clearInterval(clockInterval);
+
+      if (leavingUser) {
+        await addSystemMessage(leavingUser.nick + " вышел из аккаунта");
+        if (leavingUser.isGuest && leavingUser.key) {
+          try {
+            await db.ref("guests/" + leavingUser.key).remove();
+          } catch (e) {
+            console.warn("Guest remove error:", e);
+          }
+        }
+      }
+
+      document.getElementById("console-output").innerHTML = "";
+      document.getElementById("chat-screen").classList.add("hidden");
+      document.getElementById("console-screen").classList.add("hidden");
+      document.getElementById("auth-screen").classList.remove("hidden");
+    }
+
+    function updateHeaderUI(animateLevelUp) {
+      if (!currentUser) return;
+      const titleEl = document.getElementById("header-user-info");
+      const xpWrap = document.getElementById("header-xp-wrap");
+      const xpFill = document.getElementById("header-xp-fill");
+
+      if (currentUser.isGuest) {
+        titleEl.innerHTML = `${escapeHtml(currentUser.nick)}`;
+        xpWrap.classList.add("hidden");
+        return;
+      }
+
+      const u = cloudUsers[currentUser.key];
+      if (!u) return;
+
+      xpWrap.classList.remove("hidden");
+      const level = Math.floor((u.xp || 0) / 100) + 1;
+      const progress = (u.xp || 0) % 100;
+
+      let badge = "";
+      if (u.role === "creator") badge = ` <span class="role-creator">(Создатель)</span>`;
+      else if (u.role === "admin") badge = ` <span class="role-admin">(Админ)</span>`;
+
+      titleEl.innerHTML = `${escapeHtml(u.nick)}${badge} (lvl.${level})`;
+
+      if (animateLevelUp) {
+        xpFill.classList.add("flash");
+        setTimeout(() => xpFill.classList.remove("flash"), 500);
+      }
+      xpFill.style.width = (progress > 0 ? progress : 15) + "%";
+    }
+
+    async function addXP(amount) {
+      if (!currentUser || currentUser.isGuest) return;
+      const u = cloudUsers[currentUser.key];
+      if (!u) return;
+
+      const oldXp = u.xp || 0;
+      const newXp = oldXp + amount;
+      const oldLvl = Math.floor(oldXp / 100) + 1;
+      const newLvl = Math.floor(newXp / 100) + 1;
+
+      try {
+        await db.ref("users/" + currentUser.key + "/xp").set(newXp);
+      } catch (e) {
+        console.warn("XP update error:", e);
+      }
+      u.xp = newXp;
+      updateHeaderUI(newLvl > oldLvl);
+    }
+
+    async function addSystemMessage(text) {
+      try {
+        await db.ref("messages").push({
+          type: "system",
+          text: text,
+          ts: Date.now()
+        });
+      } catch (e) {
+        console.warn("System message error:", e);
+      }
+    }
+
+    async function sendMessage() {
+      const input = document.getElementById("chat-input");
+      const text = input.value.trim();
+      if (!text || !currentUser) return;
+
+      if (checkMuteAndBanState()) return;
+
+      let role = "user";
+      if (!currentUser.isGuest) {
+        const u = cloudUsers[currentUser.key];
+        if (u) role = u.role;
+      }
+
+      input.value = "";
+      input.focus();
+
+      try {
+        await db.ref("messages").push({
+          type: "user",
+          nick: currentUser.nick,
+          role: role,
+          text: text,
+          ts: Date.now()
+        });
+        await addXP(1);
+      } catch (e) {
+        alert("Не удалось отправить сообщение в базу. Проверьте правила Firebase.");
+      }
+    }
+
+    function appendSystemLine(area, text) {
+      const div = document.createElement("div");
+      div.className = "msg-system";
+      div.textContent = text;
+      area.appendChild(div);
+    }
+
+    function renderMessages() {
+      const area = document.getElementById("messages-area");
+      const now = Date.now();
+      area.innerHTML = "";
+
+      appendSystemLine(area, "Сайт создан");
+      appendSystemLine(area, formatTodayDate());
+
+      cloudMessages.forEach(m => {
+        if (m.type === "system") {
+          appendSystemLine(area, m.text);
+        } else {
+          const row = document.createElement("div");
+          row.className = "msg-row";
+
+          if (now - m.ts < 5000) {
+            const dot = document.createElement("span");
+            dot.className = "new-dot";
+            row.appendChild(dot);
+          }
+
+          let badge = "";
+          if (m.role === "creator") badge = ` <span class="role-creator">(Создатель)</span>`;
+          else if (m.role === "admin") badge = ` <span class="role-admin">(Админ)</span>`;
+
+          const author = document.createElement("span");
+          author.className = "msg-author";
+          author.innerHTML = `${escapeHtml(m.nick)}${badge}:`;
+
+          const body = document.createElement("span");
+          body.className = "msg-text";
+          body.textContent = " " + m.text;
+
+          row.appendChild(author);
+          row.appendChild(body);
+          area.appendChild(row);
+        }
+      });
+
+      area.scrollTop = area.scrollHeight;
+    }
+
+    function checkMuteAndBanState() {
+      if (!currentUser) return true;
+      const input = document.getElementById("chat-input");
+      const btn = document.getElementById("chat-send-btn");
+
+      if (isDeviceBanned()) {
+        alert("Ваше устройство было заблокировано!");
+        logout();
+        return true;
+      }
+
+      if (currentUser.isGuest) {
+        const g = cloudGuests[currentUser.key];
+        if (g && g.muteUntil > Date.now()) {
+          const sec = Math.ceil((g.muteUntil - Date.now()) / 1000);
+          input.disabled = true;
+          btn.disabled = true;
+          input.placeholder = `Вы в муте (осталось ${sec} сек.)`;
+          return true;
+        }
+      } else {
+        const u = cloudUsers[currentUser.key];
+        if (!u || u.banned) {
+          alert("Ваш аккаунт был заблокирован!");
+          logout();
+          return true;
+        }
+        if (u.muteUntil > Date.now()) {
+          const sec = Math.ceil((u.muteUntil - Date.now()) / 1000);
+          input.disabled = true;
+          btn.disabled = true;
+          input.placeholder = `Вы в муте (осталось ${sec} сек.)`;
+          return true;
+        }
+      }
+
+      input.disabled = false;
+      btn.disabled = false;
+      input.placeholder = "Написать сообщение...";
+      return false;
+    }
+
+    // ================= КОНСОЛЬ =================
+    function openConsole() {
+      if (!currentUser) return;
+      document.getElementById("chat-screen").classList.add("hidden");
+      document.getElementById("console-screen").classList.remove("hidden");
+      document.getElementById("console-prompt").textContent = currentUser.nick + ">";
+
+      const out = document.getElementById("console-output");
+      if (!out.innerHTML) {
+        printConsole("WorldChat OS [Version 2.0 - Cloud]\nВведите /help для просмотра доступных команд.\n");
+      }
+      document.getElementById("console-input").focus();
+    }
+
+    function closeConsole() {
+      document.getElementById("console-screen").classList.add("hidden");
+      document.getElementById("chat-screen").classList.remove("hidden");
+      renderMessages();
+    }
+
+    function printConsole(text, isErr = false) {
+      const out = document.getElementById("console-output");
+      const line = document.createElement("div");
+      if (isErr) line.className = "console-line-err";
+      line.textContent = text;
+      out.appendChild(line);
+      out.scrollTop = out.scrollHeight;
+    }
+
+    document.getElementById("console-input").addEventListener("keydown", function(e) {
+      if (e.key === "Enter") {
+        const raw = this.value.trim();
+        if (!raw) return;
+        cmdHistory.push(raw);
+        cmdIndex = cmdHistory.length;
+        this.value = "";
+        printConsole(`${currentUser.nick}> ${raw}`);
+        executeCommand(raw);
+      } else if (e.key === "ArrowUp") {
+        if (cmdIndex > 0) {
+          cmdIndex--;
+          this.value = cmdHistory[cmdIndex];
+        }
+      } else if (e.key === "ArrowDown") {
+        if (cmdIndex < cmdHistory.length - 1) {
+          cmdIndex++;
+          this.value = cmdHistory[cmdIndex];
+        } else {
+          cmdIndex = cmdHistory.length;
+          this.value = "";
+        }
+      }
+    });
+
+    function getCurrentRole() {
+      if (!currentUser || currentUser.isGuest) return "guest";
+      const u = cloudUsers[currentUser.key];
+      return u ? u.role : "user";
+    }
+
+    function parseDuration(str) {
+      const match = /^(\d+)([smhd])$/i.exec(str);
+      if (!match) return null;
+      const val = parseInt(match[1], 10);
+      const unit = match[2].toLowerCase();
+      if (unit === "s") return val * 1000;
+      if (unit === "m") return val * 60 * 1000;
+      if (unit === "h") return val * 60 * 60 * 1000;
+      if (unit === "d") return val * 24 * 60 * 60 * 1000;
+      return null;
+    }
+
+    async function executeCommand(raw) {
+      const parts = raw.split(/\s+/);
+      const cmd = parts[0].toLowerCase();
+      const role = getCurrentRole();
+
+      if (cmd === "/help") {
+        let helpText = "Доступные команды:\n";
+        helpText += "  /help — список доступных команд\n";
+        helpText += "  /profile [ник] — профиль пользователя (имя, уровень, звание)\n";
+        if (role !== "guest") {
+          helpText += "  /redpin [старый_пин] [новый_пин] — сменить ПИН-код\n";
+          helpText += "  /delack [пин] — удалить свой аккаунт навсегда\n";
+        }
+        if (role === "admin" || role === "creator") {
+          helpText += "\nКоманды модерации:\n";
+          helpText += "  //mute [ник] [время: 10m, 2h, 1d] — выдать мут\n";
+          helpText += "  //unmute [ник] — снять мут\n";
+          helpText += "  //ban [ник] — забанить аккаунт\n";
+          helpText += "  //unban [ник] — разбанить аккаунт\n";
+          helpText += "  //bandevice [ник] — забанить устройство пользователя\n";
+          helpText += "  //unbandevice [ник] — разбанить устройство пользователя\n";
+        }
+        if (role === "creator") {
+          helpText += "\nКоманды Создателя:\n";
+          helpText += "  ///setadmin [ник] — выдать права Админа\n";
+          helpText += "  ///unsetadmin [ник] — забрать права Админа\n";
+          helpText += "  ///password [ник] — посмотреть ПИН-код аккаунта\n";
+        }
+        printConsole(helpText);
+        return;
+      }
+
+      if (cmd === "/profile") {
+        const targetName = parts.slice(1).join(" ") || currentUser.nick;
+        if (targetName.toLowerCase().startsWith("гость")) {
+          printConsole(`Профиль: ${targetName} | Уровень: нет (Гость) | Звание: Гость`);
+          return;
+        }
+        const key = findUserKey(targetName);
+        if (!key || !cloudUsers[key]) {
+          printConsole("Ошибка: пользователь не найден.", true);
+          return;
+        }
+        const u = cloudUsers[key];
+        const lvl = Math.floor((u.xp || 0) / 100) + 1;
+        const pts = (u.xp || 0) % 100;
+        const rankName = u.role === "creator" ? "Создатель" : (u.role === "admin" ? "Админ" : "Игрок");
+        printConsole(`Имя: ${u.nick}\nУровень: ${lvl} (${pts}/100 баллов)\nЗвание: ${rankName}\nСтатус: ${u.banned ? "ЗАБАНЕН" : "Активен"}`);
+        return;
+      }
+
+      if (cmd === "/redpin") {
+        if (role === "guest") {
+          printConsole("Ошибка: гостям нельзя менять ПИН.", true);
+          return;
+        }
+        const oldPin = parts[1];
+        const newPin = parts[2];
+        const u = cloudUsers[currentUser.key];
+        if (!oldPin || !newPin) {
+          printConsole("Использование: /redpin [старый_пин] [новый_пин]", true);
+          return;
+        }
+        if (u.pin !== oldPin) {
+          printConsole("Ошибка: неверный старый ПИН-код.", true);
+          return;
+        }
+        if (!isValidPin(newPin)) {
+          printConsole("Ошибка: новый ПИН должен состоять из 5 символов (цифры и латиница).", true);
+          return;
+        }
+        await db.ref("users/" + currentUser.key + "/pin").set(newPin);
+        printConsole("Успешно: ПИН-код обновлён.");
+        return;
+      }
+
+      if (cmd === "/delack") {
+        if (role === "guest") {
+          printConsole("Ошибка: гостевой аккаунт и так удалится при выходе.", true);
+          return;
+        }
+        if (role === "creator") {
+          printConsole("Ошибка: аккаунт Создателя защищён от удаления.", true);
+          return;
+        }
+        const pin = parts[1];
+        const u = cloudUsers[currentUser.key];
+        if (!pin || u.pin !== pin) {
+          printConsole("Ошибка: неверный ПИН-код для удаления аккаунта.", true);
+          return;
+        }
+        await db.ref("users/" + currentUser.key).remove();
+        alert("Ваш аккаунт навсегда удалён.");
+        await logout();
+        return;
+      }
+
+      if (cmd.startsWith("//") && !cmd.startsWith("///")) {
+        if (role !== "admin" && role !== "creator") {
+          printConsole("Ошибка: недостаточно прав.", true);
+          return;
+        }
+
+        if (cmd === "//mute") {
+          if (parts.length < 3) {
+            printConsole("Использование: //mute [ник] [время: 10m, 2h, 1d]", true);
+            return;
+          }
+          const timeStr = parts[parts.length - 1];
+          const targetName = parts.slice(1, -1).join(" ");
+          const dur = parseDuration(timeStr);
+          if (!dur) {
+            printConsole("Ошибка: неверный формат времени (пример: 10m, 1h, 1d).", true);
+            return;
+          }
+
+          if (targetName.toLowerCase().startsWith("гость")) {
+            const gKey = sanitizeKey(targetName);
+            if (!cloudGuests[gKey]) {
+              printConsole("Ошибка: гость не найден в сети.", true);
+              return;
+            }
+            await db.ref("guests/" + gKey + "/muteUntil").set(Date.now() + dur);
+            printConsole(`Гость ${cloudGuests[gKey].nick} замьючен на ${timeStr}.`);
+            await addSystemMessage(`${cloudGuests[gKey].nick} получил мут на ${timeStr}`);
+            return;
+          }
+
+          const key = findUserKey(targetName);
+          if (!key) {
+            printConsole("Ошибка: пользователь не найден.", true);
+            return;
+          }
+          const target = cloudUsers[key];
+          if ((target.role === "admin" || target.role === "creator") && role !== "creator") {
+            printConsole("Ошибка: мьютить админов может только Создатель.", true);
+            return;
+          }
+          await db.ref("users/" + key + "/muteUntil").set(Date.now() + dur);
+          printConsole(`Пользователь ${target.nick} замьючен на ${timeStr}.`);
+          await addSystemMessage(`${target.nick} получил мут на ${timeStr}`);
+          return;
+        }
+
+        if (cmd === "//unmute") {
+          const targetName = parts.slice(1).join(" ");
+          if (!targetName) {
+            printConsole("Использование: //unmute [ник]", true);
+            return;
+          }
+          if (targetName.toLowerCase().startsWith("гость")) {
+            const gKey = sanitizeKey(targetName);
+            if (!cloudGuests[gKey]) return printConsole("Ошибка: гость не найден.", true);
+            await db.ref("guests/" + gKey + "/muteUntil").set(0);
+            printConsole(`С ${cloudGuests[gKey].nick} снят мут.`);
+            return;
+          }
+          const key = findUserKey(targetName);
+          if (!key) return printConsole("Ошибка: пользователь не найден.", true);
+          await db.ref("users/" + key + "/muteUntil").set(0);
+          printConsole(`С пользователя ${cloudUsers[key].nick} снят мут.`);
+          return;
+        }
+
+        if (cmd === "//ban") {
+          const targetName = parts.slice(1).join(" ");
+          const key = findUserKey(targetName);
+          if (!key) return printConsole("Ошибка: аккаунт не найден (для гостей используйте //bandevice).", true);
+          const target = cloudUsers[key];
+          if ((target.role === "admin" || target.role === "creator") && role !== "creator") {
+            printConsole("Ошибка: банить админов может только Создатель.", true);
+            return;
+          }
+          await db.ref("users/" + key + "/banned").set(true);
+          printConsole(`Аккаунт ${target.nick} забанен.`);
+          await addSystemMessage(`${target.nick} был забанен`);
+          return;
+        }
+
+        if (cmd === "//unban") {
+          const targetName = parts.slice(1).join(" ");
+          const key = findUserKey(targetName);
+          if (!key) return printConsole("Ошибка: аккаунт не найден.", true);
+          await db.ref("users/" + key + "/banned").set(false);
+          printConsole(`Аккаунт ${cloudUsers[key].nick} разбанен.`);
+          return;
+        }
+
+        if (cmd === "//bandevice") {
+          const targetName = parts.slice(1).join(" ");
+          if (!targetName) return printConsole("Использование: //bandevice [ник]", true);
+
+          let devId = null;
+          let displayNick = targetName;
+
+          if (targetName.toLowerCase().startsWith("гость")) {
+            const g = cloudGuests[sanitizeKey(targetName)];
+            if (g) {
+              devId = g.deviceId;
+              displayNick = g.nick;
+            }
+          } else {
+            const key = findUserKey(targetName);
+            if (key) {
+              const target = cloudUsers[key];
+              if ((target.role === "admin" || target.role === "creator") && role !== "creator") {
+                printConsole("Ошибка: банить устройство админа может только Создатель.", true);
+                return;
+              }
+              devId = target.deviceId;
+              displayNick = target.nick;
+            }
+          }
+
+          if (!devId) return printConsole("Ошибка: устройство пользователя не найдено.", true);
+          if (!cloudBannedDevices.includes(devId)) {
+            const nextList = [...cloudBannedDevices, devId];
+            await db.ref("bannedDevices").set(nextList);
+          }
+          printConsole(`Устройство пользователя ${displayNick} (${devId}) заблокировано.`);
+          await addSystemMessage(`Устройство ${displayNick} заблокировано`);
+          return;
+        }
+
+        if (cmd === "//unbandevice") {
+          const targetName = parts.slice(1).join(" ");
+          const key = findUserKey(targetName);
+          if (!key || !cloudUsers[key].deviceId) {
+            return printConsole("Ошибка: зарегистрированный пользователь с таким ником не найден.", true);
+          }
+          const devId = cloudUsers[key].deviceId;
+          const nextList = cloudBannedDevices.filter(id => id !== devId);
+          await db.ref("bannedDevices").set(nextList);
+          printConsole(`Устройство пользователя ${cloudUsers[key].nick} разблокировано.`);
+          return;
+        }
+      }
+
+      if (cmd.startsWith("///")) {
+        if (role !== "creator") {
+          printConsole("Ошибка: команда доступна только Создателю.", true);
+          return;
+        }
+
+        if (cmd === "///setadmin") {
+          const targetName = parts.slice(1).join(" ");
+          const key = findUserKey(targetName);
+          if (!key) return printConsole("Ошибка: пользователь не найден.", true);
+          if (cloudUsers[key].role === "creator") return printConsole("Ошибка: нельзя изменить роль Создателя.", true);
+          await db.ref("users/" + key + "/role").set("admin");
+          printConsole(`${cloudUsers[key].nick} назначен Админом.`);
+          await addSystemMessage(`${cloudUsers[key].nick} получил звание Админ`);
+          return;
+        }
+
+        if (cmd === "///unsetadmin") {
+          const targetName = parts.slice(1).join(" ");
+          const key = findUserKey(targetName);
+          if (!key) return printConsole("Ошибка: пользователь не найден.", true);
+          if (cloudUsers[key].role === "creator") return printConsole("Ошибка: нельзя снять Создателя.", true);
+          await db.ref("users/" + key + "/role").set("user");
+          printConsole(`С ${cloudUsers[key].nick} сняты права Админа.`);
+          return;
+        }
+
+        if (cmd === "///password") {
+          const targetName = parts.slice(1).join(" ");
+          const key = findUserKey(targetName);
+          if (!key) return printConsole("Ошибка: пользователь не найден.", true);
+          printConsole(`ПИН-код аккаунта ${cloudUsers[key].nick}: ${cloudUsers[key].pin}`);
+          return;
+        }
+      }
+
+      printConsole(`Неизвестная команда: "${cmd}". Введите /help.`, true);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+  </script>
+</body>
+</html>
