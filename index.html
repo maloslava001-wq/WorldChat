@@ -748,8 +748,6 @@
 
     let activeDeleteMsgId = null;
     let deleteMenuHideTimer = null;
-    let shouldStickToBottom = true;
-    let lastRenderedMsgCount = 0;
 
     function sanitizeKey(str) {
       return encodeURIComponent(str.trim().toLowerCase()).replace(/\./g, "%2E");
@@ -1002,7 +1000,6 @@
       });
 
       list.sort((a, b) => a.ts - b.ts);
-      const hasNewMessage = list.length > lastRenderedMsgCount;
       cloudMessages = list;
 
       if (activeDeleteMsgId && !cloudMessages.some(m => m.id === activeDeleteMsgId)) {
@@ -1010,7 +1007,7 @@
       }
 
       if (currentUser && !document.getElementById("chat-screen").classList.contains("hidden")) {
-        renderMessages(hasNewMessage);
+        renderMessages();
       }
     });
 
@@ -1180,8 +1177,6 @@
       document.getElementById("chat-screen").classList.remove("hidden");
       window.scrollTo(0, 0);
 
-      const area = document.getElementById("messages-area");
-      shouldStickToBottom = true;
       activeDeleteMsgId = null;
 
       updateClock();
@@ -1190,8 +1185,7 @@
       if (sysJoinText) {
         await addSystemMessage(sysJoinText);
       }
-      renderMessages(true);
-      if (area) area.scrollTop = area.scrollHeight;
+      renderMessages();
       updateHeaderUI(false);
       checkMuteAndBanState();
 
@@ -1222,7 +1216,7 @@
       clearInterval(dotRefreshInterval);
       dotRefreshInterval = setInterval(() => {
         if (!document.getElementById("chat-screen").classList.contains("hidden")) {
-          renderMessages(false);
+          renderMessages();
         }
       }, 1000);
     }
@@ -1340,7 +1334,6 @@
 
       input.value = "";
       input.focus();
-      shouldStickToBottom = true;
 
       try {
         await db.ref("messages").push({
@@ -1381,10 +1374,10 @@
       if (activeDeleteMsgId) {
         deleteMenuHideTimer = setTimeout(() => {
           activeDeleteMsgId = null;
-          renderMessages(false);
+          renderMessages();
         }, 4000);
       }
-      renderMessages(false);
+      renderMessages();
     }
 
     function appendSystemLine(area, text) {
@@ -1394,13 +1387,12 @@
       area.appendChild(div);
     }
 
-    function renderMessages(forceScrollIfNearBottom = false) {
+    function renderMessages() {
       const area = document.getElementById("messages-area");
       if (!area) return;
 
       const prevScrollTop = area.scrollTop;
       const prevScrollHeight = area.scrollHeight;
-      const wasNearBottom = (area.scrollHeight - area.scrollTop - area.clientHeight) <= 48;
 
       const now = Date.now();
       area.innerHTML = "";
@@ -1471,24 +1463,9 @@
         }
       });
 
-      lastRenderedMsgCount = cloudMessages.length;
-
-      if (shouldStickToBottom || (forceScrollIfNearBottom && wasNearBottom)) {
-        area.scrollTop = area.scrollHeight;
-      } else {
-        const heightDelta = area.scrollHeight - prevScrollHeight;
-        area.scrollTop = Math.max(0, prevScrollTop + (heightDelta > 0 ? heightDelta : 0));
-      }
+      const heightDelta = area.scrollHeight - prevScrollHeight;
+      area.scrollTop = Math.max(0, prevScrollTop + (heightDelta > 0 ? heightDelta : 0));
     }
-
-    document.addEventListener("DOMContentLoaded", () => {
-      const area = document.getElementById("messages-area");
-      if (area) {
-        area.addEventListener("scroll", () => {
-          shouldStickToBottom = (area.scrollHeight - area.scrollTop - area.clientHeight) <= 32;
-        }, { passive: true });
-      }
-    });
 
     function checkMuteAndBanState() {
       if (!currentUser) return true;
@@ -1549,7 +1526,7 @@
     function closeConsole() {
       document.getElementById("console-screen").classList.add("hidden");
       document.getElementById("chat-screen").classList.remove("hidden");
-      renderMessages(false);
+      renderMessages();
       renderOnlineList();
       window.scrollTo(0, 0);
     }
