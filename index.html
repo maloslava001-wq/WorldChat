@@ -284,10 +284,12 @@
       display: flex;
       align-items: center;
       flex-wrap: wrap;
-      gap: 4px;
+      gap: 6px;
       font-size: clamp(15px, 3.8vw, 18px);
       line-height: 1.35;
       word-break: break-word;
+      user-select: none;
+      -webkit-user-select: none;
     }
 
     .msg-author {
@@ -296,6 +298,25 @@
 
     .msg-text {
       color: #000000;
+    }
+
+    .btn-delete-msg {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      font-size: 13px;
+      font-weight: bold;
+      color: #ffffff;
+      background: #d92b2b;
+      border: 2px solid #000000;
+      border-radius: 3px;
+      cursor: pointer;
+      line-height: 1.2;
+    }
+
+    .btn-delete-msg:hover {
+      background: #b01e1e;
     }
 
     .new-dot {
@@ -725,6 +746,11 @@
     let cloudGuests = {};
     let cloudPresence = {};
 
+    let activeDeleteMsgId = null;
+    let deleteMenuHideTimer = null;
+    let shouldStickToBottom = true;
+    let lastRenderedMsgCount = 0;
+
     function sanitizeKey(str) {
       return encodeURIComponent(str.trim().toLowerCase()).replace(/\./g, "%2E");
     }
@@ -976,9 +1002,15 @@
       });
 
       list.sort((a, b) => a.ts - b.ts);
+      const hasNewMessage = list.length > lastRenderedMsgCount;
       cloudMessages = list;
+
+      if (activeDeleteMsgId && !cloudMessages.some(m => m.id === activeDeleteMsgId)) {
+        activeDeleteMsgId = null;
+      }
+
       if (currentUser && !document.getElementById("chat-screen").classList.contains("hidden")) {
-        renderMessages();
+        renderMessages(hasNewMessage);
       }
     });
 
@@ -1148,13 +1180,18 @@
       document.getElementById("chat-screen").classList.remove("hidden");
       window.scrollTo(0, 0);
 
+      const area = document.getElementById("messages-area");
+      shouldStickToBottom = true;
+      activeDeleteMsgId = null;
+
       updateClock();
       await pingPresence();
       renderOnlineList();
       if (sysJoinText) {
         await addSystemMessage(sysJoinText);
       }
-      renderMessages();
+      renderMessages(true);
+      if (area) area.scrollTop = area.scrollHeight;
       updateHeaderUI(false);
       checkMuteAndBanState();
 
@@ -1185,7 +1222,7 @@
       clearInterval(dotRefreshInterval);
       dotRefreshInterval = setInterval(() => {
         if (!document.getElementById("chat-screen").classList.contains("hidden")) {
-          renderMessages();
+          renderMessages(false);
         }
       }, 1000);
     }
@@ -1193,6 +1230,8 @@
     async function logout() {
       const leavingUser = currentUser;
       currentUser = null;
+      activeDeleteMsgId = null;
+      clearTimeout(deleteMenuHideTimer);
       cmdHistory = [];
       cmdIndex = -1;
       clearInterval(onlineInterval);
@@ -1301,6 +1340,7 @@
 
       input.value = "";
       input.focus();
+      shouldStickToBottom = true;
 
       try {
         await db.ref("messages").push({
@@ -1316,6 +1356,37 @@
       }
     }
 
+    function canDeleteMessage(msg) {
+      if (!currentUser || !msg || msg.type === "system") return false;
+      const role = getCurrentRole();
+      if (role === "creator" || role === "admin") return true;
+      return Boolean(msg.nick && currentUser.nick && msg.nick.toLowerCase() === currentUser.nick.toLowerCase());
+    }
+
+    async function deleteMessageById(msgId) {
+      if (!msgId) return;
+      activeDeleteMsgId = null;
+      clearTimeout(deleteMenuHideTimer);
+      try {
+        await db.ref("messages/" + msgId).remove();
+      } catch (e) {
+        alert("Не удалось удалить сообщение. Проверьте правила Firebase.");
+      }
+    }
+
+    function triggerMessageDoubleAction(msg) {
+      if (!canDeleteMessage(msg)) return;
+      activeDeleteMsgId = (activeDeleteMsgId === msg.id) ? null : msg.id;
+      clearTimeout(deleteMenuHideTimer);
+      if (activeDeleteMsgId) {
+        deleteMenuHideTimer = setTimeout(() => {
+          activeDeleteMsgId = null;
+          renderMessages(false);
+        }, 4000);
+      }
+      renderMessages(false);
+    }
+
     function appendSystemLine(area, text) {
       const div = document.createElement("div");
       div.className = "msg-system";
@@ -1323,8 +1394,14 @@
       area.appendChild(div);
     }
 
-    function renderMessages() {
+    function renderMessages(forceScrollIfNearBottom = false) {
       const area = document.getElementById("messages-area");
+      if (!area) return;
+
+      const prevScrollTop = area.scrollTop;
+      const prevScrollHeight = area.scrollHeight;
+      const wasNearBottom = (area.scrollHeight - area.scrollTop - area.clientHeight) <= 48;
+
       const now = Date.now();
       area.innerHTML = "";
 
@@ -1337,6 +1414,25 @@
         } else {
           const row = document.createElement("div");
           row.className = "msg-row";
+
+          let lastTapTime = 0;
+          row.addEventListener("dblclick", (e) => {
+            if (e.target.closest(".btn-delete-msg")) return;
+            e.preventDefault();
+            triggerMessageDoubleAction(m);
+          });
+
+          row.addEventListener("pointerup", (e) => {
+            if (e.pointerType !== "touch" || e.target.closest(".btn-delete-msg")) return;
+            const nowTap = Date.now();
+            if (nowTap - lastTapTime < 350) {
+              e.preventDefault();
+              lastTapTime = 0;
+              triggerMessageDoubleAction(m);
+            } else {
+              lastTapTime = nowTap;
+            }
+          });
 
           if (now - m.ts < 5000) {
             const dot = document.createElement("span");
@@ -1358,12 +1454,41 @@
 
           row.appendChild(author);
           row.appendChild(body);
+
+          if (activeDeleteMsgId === m.id && canDeleteMessage(m)) {
+            const delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "btn-delete-msg";
+            delBtn.textContent = "удалить";
+            delBtn.onclick = (e) => {
+              e.stopPropagation();
+              deleteMessageById(m.id);
+            };
+            row.appendChild(delBtn);
+          }
+
           area.appendChild(row);
         }
       });
 
-      area.scrollTop = area.scrollHeight;
+      lastRenderedMsgCount = cloudMessages.length;
+
+      if (shouldStickToBottom || (forceScrollIfNearBottom && wasNearBottom)) {
+        area.scrollTop = area.scrollHeight;
+      } else {
+        const heightDelta = area.scrollHeight - prevScrollHeight;
+        area.scrollTop = Math.max(0, prevScrollTop + (heightDelta > 0 ? heightDelta : 0));
+      }
     }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      const area = document.getElementById("messages-area");
+      if (area) {
+        area.addEventListener("scroll", () => {
+          shouldStickToBottom = (area.scrollHeight - area.scrollTop - area.clientHeight) <= 32;
+        }, { passive: true });
+      }
+    });
 
     function checkMuteAndBanState() {
       if (!currentUser) return true;
@@ -1424,7 +1549,7 @@
     function closeConsole() {
       document.getElementById("console-screen").classList.add("hidden");
       document.getElementById("chat-screen").classList.remove("hidden");
-      renderMessages();
+      renderMessages(false);
       renderOnlineList();
       window.scrollTo(0, 0);
     }
