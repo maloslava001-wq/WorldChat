@@ -12,15 +12,14 @@
       padding: 0;
     }
 
-    body {
+    html, body {
       font-family: Arial, Helvetica, sans-serif;
       background: #ffffff;
       color: #000000;
-      min-height: 100dvh;
-      height: 100dvh;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
+      min-height: 100vh;
+      width: 100%;
+      max-width: 100%;
+      overflow-x: hidden;
     }
 
     .hidden {
@@ -29,23 +28,23 @@
 
     /* ================= ЭКРАН ВХОДА ================= */
     #auth-screen {
-      flex: 1;
+      min-height: 100vh;
+      width: 100%;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       padding: 16px;
       background: #ffffff;
-      overflow-y: auto;
     }
 
     .logo {
-      font-size: clamp(36px, 8vw, 76px);
+      font-size: clamp(34px, 8vw, 72px);
       font-weight: 500;
       letter-spacing: -1px;
       display: flex;
       align-items: center;
-      margin-bottom: 28px;
+      margin-bottom: 24px;
       user-select: none;
       max-width: 100%;
     }
@@ -70,14 +69,13 @@
     .btn-box {
       width: 100%;
       padding: 10px 14px;
-      font-size: clamp(15px, 4vw, 18px);
+      font-size: clamp(15px, 3.8vw, 18px);
       background: #ffffff;
       color: #000000;
       border: 3px solid #000000;
       border-radius: 4px;
       cursor: pointer;
       text-align: center;
-      transition: background 0.15s, color 0.15s;
       max-width: 100%;
     }
 
@@ -102,7 +100,6 @@
     .auth-form h3 {
       font-size: 17px;
       text-align: center;
-      margin-bottom: 2px;
     }
 
     .auth-form input {
@@ -131,14 +128,12 @@
 
     /* ================= ЭКРАН ЧАТА ================= */
     #chat-screen {
-      flex: 1;
+      min-height: 100vh;
+      width: 100%;
+      max-width: 100%;
       display: flex;
       flex-direction: column;
-      height: 100dvh;
-      width: 100%;
-      max-width: 100vw;
       background: #ffffff;
-      overflow: hidden;
     }
 
     .chat-header {
@@ -149,7 +144,6 @@
       border-bottom: 4px solid #000000;
       background: #ffffff;
       width: 100%;
-      gap: 4px;
     }
 
     .header-left {
@@ -166,7 +160,7 @@
       align-items: center;
       gap: 4px;
       padding: 6px 10px;
-      font-size: clamp(14px, 3.5vw, 18px);
+      font-size: clamp(14px, 3.5vw, 17px);
       color: #000000;
       background: #ffffff;
       border: 2px solid #000000;
@@ -194,12 +188,10 @@
       align-items: flex-end;
       flex: 1;
       min-width: 0;
-      max-width: 55%;
-      padding: 6px 10px 0 10px;
+      padding: 6px 12px 0 10px;
       border-left: 4px solid #000000;
       cursor: pointer;
       user-select: none;
-      transition: background 0.15s;
     }
 
     .user-profile-box:hover {
@@ -207,7 +199,7 @@
     }
 
     .user-title-line {
-      font-size: clamp(13px, 3.6vw, 20px);
+      font-size: clamp(13px, 3.6vw, 19px);
       font-weight: 500;
       line-height: 1.2;
       margin-bottom: 4px;
@@ -229,7 +221,7 @@
       height: 100%;
       width: 0%;
       background: #0095ff;
-      transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: width 0.5s ease;
     }
 
     .xp-bar-fill.flash {
@@ -250,11 +242,12 @@
     .messages-area {
       flex: 1;
       overflow-y: auto;
-      padding: 12px 14px;
+      padding: 12px 14px 20px 14px;
       display: flex;
       flex-direction: column;
       gap: 8px;
       width: 100%;
+      max-height: calc(100vh - 120px);
     }
 
     .msg-system {
@@ -270,7 +263,7 @@
       align-items: center;
       flex-wrap: wrap;
       gap: 4px;
-      font-size: clamp(15px, 3.8vw, 19px);
+      font-size: clamp(15px, 3.8vw, 18px);
       line-height: 1.35;
       word-break: break-word;
     }
@@ -291,29 +284,25 @@
       border-radius: 50%;
       margin-right: 4px;
       flex-shrink: 0;
-      opacity: 1;
-      transition: opacity 0.4s ease;
-    }
-
-    .new-dot.fade {
-      opacity: 0;
     }
 
     /* Нижняя строка ввода и кнопка "Отправить" */
     .chat-input-bar {
       display: flex;
       align-items: stretch;
-      min-height: 56px;
-      height: clamp(56px, 9vh, 68px);
+      min-height: 54px;
+      width: 100%;
       border-top: 4px solid #000000;
       background: #ffffff;
-      width: 100%;
+      position: sticky;
+      bottom: 0;
+      z-index: 10;
     }
 
     .chat-input-bar input {
       flex: 1;
       padding: 10px 12px;
-      font-size: clamp(15px, 4vw, 19px);
+      font-size: clamp(15px, 3.8vw, 18px);
       color: #000000;
       background: #ffffff;
       border: none;
@@ -326,18 +315,15 @@
     }
 
     .chat-input-bar button {
-      width: auto;
-      min-width: 96px;
-      max-width: 42%;
+      min-width: 104px;
+      max-width: 40%;
       padding: 8px 14px;
-      font-size: clamp(15px, 4vw, 22px);
-      font-weight: 400;
+      font-size: clamp(15px, 3.8vw, 20px);
       background: #0095ff;
       color: #ffffff;
       border: none;
       border-left: 4px solid #000000;
       cursor: pointer;
-      transition: background 0.15s;
       white-space: nowrap;
       flex-shrink: 0;
     }
@@ -354,16 +340,15 @@
 
     /* ================= КОНСОЛЬ WINDOWS ================= */
     #console-screen {
-      flex: 1;
+      min-height: 100vh;
+      width: 100%;
+      max-width: 100%;
       background: #000000;
       color: #00ff00;
       font-family: "Consolas", "Courier New", monospace;
       display: flex;
       flex-direction: column;
-      height: 100dvh;
-      width: 100%;
-      padding: 12px;
-      overflow: hidden;
+      padding: 10px;
     }
 
     .console-header {
@@ -373,14 +358,16 @@
       gap: 8px;
       border-bottom: 1px solid #00ff00;
       padding-bottom: 8px;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
+      width: 100%;
     }
 
     .console-title {
-      font-size: clamp(12px, 3vw, 15px);
+      font-size: clamp(11px, 2.8vw, 14px);
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+      min-width: 0;
     }
 
     .btn-exit-console {
@@ -404,10 +391,11 @@
       flex: 1;
       overflow-y: auto;
       font-size: 13px;
-      line-height: 1.5;
+      line-height: 1.45;
       white-space: pre-wrap;
       word-break: break-word;
-      padding-bottom: 10px;
+      padding-bottom: 12px;
+      max-height: calc(100vh - 110px);
     }
 
     .console-line-err {
@@ -419,13 +407,18 @@
       align-items: center;
       gap: 8px;
       border-top: 1px solid #004400;
-      padding-top: 8px;
+      padding: 8px 4px;
+      background: #000000;
+      position: sticky;
+      bottom: 0;
+      width: 100%;
     }
 
     .console-prompt {
       color: #00ff00;
       font-weight: bold;
       white-space: nowrap;
+      flex-shrink: 0;
     }
 
     #console-input {
@@ -490,7 +483,7 @@
         <span class="header-clock" id="header-clock">14:28</span>
       </div>
       <div class="user-profile-box" onclick="openConsole()" title="Нажмите, чтобы открыть консоль">
-        <div class="user-title-line" id="header-user-info">Tester (lvl.1)</div>
+        <div class="user-title-line" id="header-user-info">VL (Создатель) (lvl.1)</div>
         <div class="xp-bar-wrap" id="header-xp-wrap">
           <div class="xp-bar-fill" id="header-xp-fill"></div>
         </div>
@@ -508,7 +501,7 @@
   <!-- 3. КОНСОЛЬ WINDOWS -->
   <div id="console-screen" class="hidden">
     <div class="console-header">
-      <span class="console-title">C:\WorldChat\System32\cmd.exe — Терминал</span>
+      <span class="console-title">C:\WorldChat\System32\cmd.exe</span>
       <button type="button" class="btn-exit-console" onclick="closeConsole()">[X] Выйти</button>
     </div>
     <div class="console-output" id="console-output"></div>
@@ -858,9 +851,12 @@
       document.getElementById("auth-screen").classList.add("hidden");
       document.getElementById("console-screen").classList.add("hidden");
       document.getElementById("chat-screen").classList.remove("hidden");
+      window.scrollTo(0, 0);
 
       updateClock();
-      await addSystemMessage(sysJoinText);
+      if (sysJoinText) {
+        await addSystemMessage(sysJoinText);
+      }
       renderMessages();
       updateHeaderUI(false);
       checkMuteAndBanState();
@@ -1103,18 +1099,19 @@
       document.getElementById("chat-screen").classList.add("hidden");
       document.getElementById("console-screen").classList.remove("hidden");
       document.getElementById("console-prompt").textContent = currentUser.nick + ">";
+      window.scrollTo(0, 0);
 
       const out = document.getElementById("console-output");
       if (!out.innerHTML) {
         printConsole("WorldChat OS [Version 2.0 - Cloud]\nВведите /help для просмотра доступных команд.\n");
       }
-      document.getElementById("console-input").focus();
     }
 
     function closeConsole() {
       document.getElementById("console-screen").classList.add("hidden");
       document.getElementById("chat-screen").classList.remove("hidden");
       renderMessages();
+      window.scrollTo(0, 0);
     }
 
     function printConsole(text, isErr = false) {
