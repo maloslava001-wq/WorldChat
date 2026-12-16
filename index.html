@@ -126,14 +126,28 @@
       min-height: 16px;
     }
 
-    /* ================= ЭКРАН ЧАТА ================= */
+    /* ================= ЭКРАН ЧАТА И ВЫДВИЖНАЯ ШТОРКА ================= */
     #chat-screen {
       min-height: 100vh;
       width: 100%;
       max-width: 100%;
       display: flex;
+      flex-direction: row;
+      align-items: stretch;
+      background: #ffffff;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    .chat-main-column {
+      flex: 1 1 auto;
+      min-width: 0;
+      width: 100%;
+      min-height: 100vh;
+      display: flex;
       flex-direction: column;
       background: #ffffff;
+      transition: width 0.25s ease, flex-basis 0.25s ease;
     }
 
     .chat-header {
@@ -238,16 +252,24 @@
       font-weight: bold;
     }
 
-    /* Лента сообщений */
+    /* Рабочая зона чата + ручка шторки */
+    .chat-body-row {
+      flex: 1;
+      display: flex;
+      align-items: stretch;
+      min-height: 0;
+      position: relative;
+    }
+
     .messages-area {
       flex: 1;
+      min-width: 0;
       overflow-y: auto;
       padding: 12px 14px 20px 14px;
       display: flex;
       flex-direction: column;
       gap: 8px;
-      width: 100%;
-      max-height: calc(100vh - 120px);
+      max-height: calc(100vh - 112px);
     }
 
     .msg-system {
@@ -284,6 +306,139 @@
       border-radius: 50%;
       margin-right: 4px;
       flex-shrink: 0;
+    }
+
+    /* Кнопка-ручка "<" в рамке справа */
+    .drawer-handle {
+      width: 34px;
+      align-self: center;
+      margin-right: 8px;
+      height: 112px;
+      background: #ffffff;
+      color: #000000;
+      border: 4px solid #000000;
+      border-radius: 4px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      font-weight: bold;
+      line-height: 1;
+      user-select: none;
+      flex-shrink: 0;
+    }
+
+    .drawer-handle:hover {
+      background: #f0f0f0;
+    }
+
+    .drawer-handle.open .drawer-arrow {
+      transform: rotate(180deg);
+    }
+
+    .drawer-arrow {
+      display: inline-block;
+      transition: transform 0.22s ease;
+    }
+
+    /* Выдвижная боковая панель (сжимает интерфейс при открытии) */
+    .side-drawer {
+      width: 0;
+      min-width: 0;
+      overflow: hidden;
+      opacity: 0;
+      pointer-events: none;
+      border-left: 0 solid #000000;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: width 0.25s ease, min-width 0.25s ease, opacity 0.2s ease, border-left-width 0.25s ease;
+      flex-shrink: 0;
+    }
+
+    .side-drawer.open {
+      width: clamp(190px, 32vw, 290px);
+      min-width: clamp(190px, 32vw, 290px);
+      opacity: 1;
+      pointer-events: auto;
+      border-left: 4px solid #000000;
+    }
+
+    .drawer-inner {
+      width: 100%;
+      height: 100%;
+      padding: 12px 12px 14px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+      overflow-y: auto;
+    }
+
+    .online-panel {
+      border: 3px solid #0095ff;
+      padding: 10px 10px 14px 10px;
+      background: #ffffff;
+      flex: 1;
+      min-height: 180px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .online-title {
+      text-align: center;
+      font-size: clamp(15px, 2.5vw, 21px);
+      font-weight: 500;
+      margin-bottom: 12px;
+      color: #000000;
+    }
+
+    .online-list {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      font-size: clamp(13px, 2vw, 17px);
+      line-height: 1.3;
+      word-break: break-word;
+      text-align: center;
+    }
+
+    .online-empty {
+      color: #666666;
+      font-size: 13px;
+      margin-top: 8px;
+    }
+
+    .drawer-links {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .drawer-link-btn {
+      display: block;
+      width: 100%;
+      padding: 8px 10px;
+      text-align: center;
+      text-decoration: none;
+      color: #000000;
+      background: #ffffff;
+      border: 3px solid #000000;
+      font-size: clamp(13px, 2vw, 17px);
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .drawer-link-btn:hover {
+      background: #000000;
+      color: #ffffff;
     }
 
     /* Нижняя строка ввода и кнопка "Отправить" */
@@ -475,27 +630,50 @@
 
   <!-- 2. ЭКРАН ЧАТА -->
   <div id="chat-screen" class="hidden">
-    <div class="chat-header">
-      <div class="header-left">
-        <button type="button" class="btn-logout" onclick="logout()" title="Выйти из аккаунта">
-          <span>&#8618;</span><span>Выйти</span>
-        </button>
-        <span class="header-clock" id="header-clock">14:28</span>
-      </div>
-      <div class="user-profile-box" onclick="openConsole()" title="Нажмите, чтобы открыть консоль">
-        <div class="user-title-line" id="header-user-info">VL (Создатель) (lvl.1)</div>
-        <div class="xp-bar-wrap" id="header-xp-wrap">
-          <div class="xp-bar-fill" id="header-xp-fill"></div>
+    <div class="chat-main-column">
+      <div class="chat-header">
+        <div class="header-left">
+          <button type="button" class="btn-logout" onclick="logout()" title="Выйти из аккаунта">
+            <span>&#8618;</span><span>Выйти</span>
+          </button>
+          <span class="header-clock" id="header-clock">14:28</span>
+        </div>
+        <div class="user-profile-box" onclick="openConsole()" title="Нажмите, чтобы открыть консоль">
+          <div class="user-title-line" id="header-user-info">VL (Создатель) (lvl.1)</div>
+          <div class="xp-bar-wrap" id="header-xp-wrap">
+            <div class="xp-bar-fill" id="header-xp-fill"></div>
+          </div>
         </div>
       </div>
+
+      <div class="chat-body-row">
+        <div class="messages-area" id="messages-area"></div>
+        <button type="button" class="drawer-handle" id="drawer-handle" onclick="toggleDrawer()" title="Открыть/закрыть панель" aria-label="Открыть/закрыть панель">
+          <span class="drawer-arrow">&lt;</span>
+        </button>
+      </div>
+
+      <div class="chat-input-bar">
+        <input type="text" id="chat-input" placeholder="Написать сообщение..." maxlength="300" onkeydown="if(event.key==='Enter') sendMessage()">
+        <button type="button" id="chat-send-btn" onclick="sendMessage()">Отправить</button>
+      </div>
     </div>
 
-    <div class="messages-area" id="messages-area"></div>
+    <aside class="side-drawer" id="side-drawer" aria-label="Дополнительная панель">
+      <div class="drawer-inner">
+        <div class="online-panel">
+          <div class="online-title">Люди в онлайн</div>
+          <div class="online-list" id="online-list">
+            <div class="online-empty">Загрузка...</div>
+          </div>
+        </div>
 
-    <div class="chat-input-bar">
-      <input type="text" id="chat-input" placeholder="Написать сообщение..." maxlength="300" onkeydown="if(event.key==='Enter') sendMessage()">
-      <button type="button" id="chat-send-btn" onclick="sendMessage()">Отправить</button>
-    </div>
+        <div class="drawer-links">
+          <a class="drawer-link-btn" href="https://t.me/VLprojects_fun" target="_blank" rel="noopener noreferrer">t.me/VLprojects_fun</a>
+          <a class="drawer-link-btn" href="https://maloslava001-wq.github.io/vlprojects/" target="_blank" rel="noopener noreferrer">VLprojects</a>
+        </div>
+      </div>
+    </aside>
   </div>
 
   <!-- 3. КОНСОЛЬ WINDOWS -->
@@ -528,12 +706,15 @@
 
     const DAY_MS = 24 * 60 * 60 * 1000;
     const WEEK_MS = 7 * DAY_MS;
+    const ONLINE_TTL_MS = 45 * 1000;
     const CREATOR_NICK = "VL";
 
     let currentUser = null;
     let cmdHistory = [];
     let cmdIndex = -1;
     let onlineInterval = null;
+    let presenceInterval = null;
+    let presenceRenderInterval = null;
     let stateCheckInterval = null;
     let dotRefreshInterval = null;
     let clockInterval = null;
@@ -542,6 +723,7 @@
     let cloudMessages = [];
     let cloudBannedDevices = [];
     let cloudGuests = {};
+    let cloudPresence = {};
 
     function sanitizeKey(str) {
       return encodeURIComponent(str.trim().toLowerCase()).replace(/\./g, "%2E");
@@ -642,9 +824,122 @@
       return `${dd}/${mm}/${yyyy}`;
     }
 
+    // ================= ШТОРКА И СПИСОК ОНЛАЙН =================
+    function toggleDrawer() {
+      const drawer = document.getElementById("side-drawer");
+      const handle = document.getElementById("drawer-handle");
+      if (!drawer || !handle) return;
+      const isOpen = drawer.classList.toggle("open");
+      handle.classList.toggle("open", isOpen);
+      renderOnlineList();
+    }
+
+    function setDrawerOpen(open) {
+      const drawer = document.getElementById("side-drawer");
+      const handle = document.getElementById("drawer-handle");
+      if (!drawer || !handle) return;
+      drawer.classList.toggle("open", open);
+      handle.classList.toggle("open", open);
+      if (open) renderOnlineList();
+    }
+
+    async function pingPresence() {
+      if (!currentUser || !currentUser.key) return;
+      let role = currentUser.isGuest ? "guest" : "user";
+      if (!currentUser.isGuest && cloudUsers[currentUser.key]) {
+        role = cloudUsers[currentUser.key].role || "user";
+      }
+      try {
+        await db.ref("presence/" + currentUser.key).set({
+          nick: currentUser.nick,
+          role: role,
+          isGuest: !!currentUser.isGuest,
+          lastSeen: Date.now()
+        });
+      } catch (e) {
+        console.warn("Presence ping error:", e);
+      }
+    }
+
+    async function removePresence(userKey) {
+      if (!userKey) return;
+      try {
+        await db.ref("presence/" + userKey).remove();
+      } catch (e) {
+        console.warn("Presence remove error:", e);
+      }
+    }
+
+    function renderOnlineList() {
+      const listEl = document.getElementById("online-list");
+      if (!listEl) return;
+
+      const now = Date.now();
+      const activeEntries = Object.entries(cloudPresence || {})
+        .filter(([, p]) => p && p.nick && (now - (p.lastSeen || 0) < ONLINE_TTL_MS))
+        .map(([, p]) => p);
+
+      if (currentUser && currentUser.nick) {
+        const exists = activeEntries.some(p => p.nick.toLowerCase() === currentUser.nick.toLowerCase());
+        if (!exists) {
+          let myRole = currentUser.isGuest ? "guest" : "user";
+          if (!currentUser.isGuest && cloudUsers[currentUser.key]) {
+            myRole = cloudUsers[currentUser.key].role || "user";
+          }
+          activeEntries.push({
+            nick: currentUser.nick,
+            role: myRole,
+            isGuest: !!currentUser.isGuest,
+            lastSeen: now
+          });
+        }
+      }
+
+      const rankOrder = { creator: 0, admin: 1, user: 2, guest: 3 };
+      activeEntries.sort((a, b) => {
+        const ra = rankOrder[a.role] ?? 2;
+        const rb = rankOrder[b.role] ?? 2;
+        if (ra !== rb) return ra - rb;
+        return a.nick.localeCompare(b.nick, "ru");
+      });
+
+      listEl.innerHTML = "";
+      if (activeEntries.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "online-empty";
+        empty.textContent = "Никого нет";
+        listEl.appendChild(empty);
+        return;
+      }
+
+      activeEntries.forEach(p => {
+        const item = document.createElement("div");
+        let roleTag = "";
+        if (p.role === "creator") {
+          roleTag = ` <span class="role-creator">(создатель)</span>`;
+        } else if (p.role === "admin") {
+          roleTag = ` <span class="role-admin">(админ)</span>`;
+        }
+        item.innerHTML = `${escapeHtml(p.nick)}${roleTag}`;
+        listEl.appendChild(item);
+      });
+    }
+
+    db.ref("presence").on("value", snap => {
+      cloudPresence = snap.val() || {};
+      renderOnlineList();
+    });
+
+    window.addEventListener("beforeunload", () => {
+      if (currentUser && currentUser.key) {
+        db.ref("presence/" + currentUser.key).remove();
+      }
+    });
+
     db.ref("users").on("value", snap => {
       cloudUsers = snap.val() || {};
       syncRememberedHint();
+      renderOnlineList();
       if (currentUser && !currentUser.isGuest) {
         updateHeaderUI(false);
         checkMuteAndBanState();
@@ -854,6 +1149,8 @@
       window.scrollTo(0, 0);
 
       updateClock();
+      await pingPresence();
+      renderOnlineList();
       if (sysJoinText) {
         await addSystemMessage(sysJoinText);
       }
@@ -863,6 +1160,18 @@
 
       clearInterval(clockInterval);
       clockInterval = setInterval(updateClock, 15000);
+
+      clearInterval(presenceInterval);
+      presenceInterval = setInterval(() => {
+        if (currentUser) pingPresence();
+      }, 20000);
+
+      clearInterval(presenceRenderInterval);
+      presenceRenderInterval = setInterval(() => {
+        if (!document.getElementById("chat-screen").classList.contains("hidden")) {
+          renderOnlineList();
+        }
+      }, 5000);
 
       clearInterval(onlineInterval);
       onlineInterval = setInterval(() => {
@@ -887,11 +1196,15 @@
       cmdHistory = [];
       cmdIndex = -1;
       clearInterval(onlineInterval);
+      clearInterval(presenceInterval);
+      clearInterval(presenceRenderInterval);
       clearInterval(stateCheckInterval);
       clearInterval(dotRefreshInterval);
       clearInterval(clockInterval);
+      setDrawerOpen(false);
 
       if (leavingUser) {
+        await removePresence(leavingUser.key);
         await addSystemMessage(leavingUser.nick + " вышел из аккаунта");
         if (leavingUser.isGuest && leavingUser.key) {
           try {
@@ -902,6 +1215,7 @@
         }
       }
 
+      renderOnlineList();
       document.getElementById("console-output").innerHTML = "";
       document.getElementById("chat-screen").classList.add("hidden");
       document.getElementById("console-screen").classList.add("hidden");
@@ -1111,6 +1425,7 @@
       document.getElementById("console-screen").classList.add("hidden");
       document.getElementById("chat-screen").classList.remove("hidden");
       renderMessages();
+      renderOnlineList();
       window.scrollTo(0, 0);
     }
 
