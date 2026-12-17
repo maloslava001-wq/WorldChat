@@ -349,7 +349,7 @@
     .meme-img {
       display: block;
       max-width: 100%;
-      max-height: 240px;
+      max-height: 220px;
       width: auto;
       height: auto;
       border: 2px solid #000000;
@@ -721,6 +721,204 @@
       cursor: not-allowed;
     }
 
+    /* ================= РУССКАЯ РУЛЕТКА (!duel) ================= */
+    #russian-roulette-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9990;
+      background: #000000;
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .rr-top-player {
+      font-size: clamp(18px, 4.5vw, 26px);
+      font-weight: bold;
+      text-align: center;
+      padding: 6px 12px;
+      border: 2px solid #ffffff;
+      background: #0b0b0b;
+    }
+
+    .rr-center-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      width: 100%;
+    }
+
+    .rr-status-text {
+      font-size: clamp(15px, 3.8vw, 20px);
+      color: #dddddd;
+      text-align: center;
+      min-height: 24px;
+    }
+
+    .rr-cylinder-wrap {
+      position: relative;
+      width: 230px;
+      height: 230px;
+      max-width: 75vw;
+      max-height: 40vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .rr-chamber {
+      position: absolute;
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      border: 3px solid #ffffff;
+      background: #000000;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      font-weight: bold;
+      transition: transform 0.25s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .rr-chamber.fired-blank {
+      background: #ffffff;
+      color: #000000;
+    }
+
+    .rr-chamber.fired-live {
+      background: #ff2222;
+      border-color: #ff2222;
+      color: #ffffff;
+    }
+
+    .rr-chamber.active-shot {
+      transform: scale(1.16);
+      box-shadow: 0 0 14px rgba(255, 255, 255, 0.7);
+    }
+
+    .rr-turn-label {
+      font-size: clamp(20px, 5vw, 28px);
+      font-weight: bold;
+      text-align: center;
+      color: #ffffff;
+      z-index: 2;
+    }
+
+    .rr-timer-text {
+      font-size: clamp(16px, 4vw, 22px);
+      font-weight: bold;
+      color: #ffcc00;
+    }
+
+    .rr-bottom-area {
+      width: 100%;
+      max-width: 520px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .rr-actions-row {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .rr-btn-self {
+      padding: 14px 10px;
+      font-size: clamp(16px, 4.2vw, 22px);
+      font-weight: bold;
+      background: #000000;
+      color: #ffffff;
+      border: 3px solid #ffffff;
+      cursor: pointer;
+    }
+
+    .rr-btn-self:hover:not(:disabled) {
+      background: #ffffff;
+      color: #000000;
+    }
+
+    .rr-btn-opponent {
+      padding: 14px 10px;
+      font-size: clamp(16px, 4.2vw, 22px);
+      font-weight: bold;
+      background: #e60000;
+      color: #ffffff;
+      border: 3px solid #ffffff;
+      cursor: pointer;
+    }
+
+    .rr-btn-opponent:hover:not(:disabled) {
+      background: #ff2626;
+    }
+
+    .rr-btn-self:disabled,
+    .rr-btn-opponent:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .rr-bottom-player {
+      width: 100%;
+      padding: 10px 12px;
+      font-size: clamp(17px, 4.2vw, 24px);
+      font-weight: bold;
+      text-align: center;
+      border: 3px solid #e60000;
+      background: #140000;
+      color: #ffffff;
+    }
+
+    .rr-btn-close {
+      padding: 10px 18px;
+      font-size: 16px;
+      font-weight: bold;
+      background: #ffffff;
+      color: #000000;
+      border: 2px solid #ffffff;
+      cursor: pointer;
+    }
+
+    /* ================= БЛОКИРОВКА НА НОЧЬ ================= */
+    #night-lock-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 10000;
+      background: #000000;
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+      user-select: none;
+    }
+
+    .night-lock-title {
+      font-size: clamp(22px, 6vw, 36px);
+      font-weight: bold;
+      line-height: 1.3;
+      margin-bottom: 12px;
+    }
+
+    .night-lock-sub {
+      font-size: clamp(14px, 3.6vw, 18px);
+      color: #aaaaaa;
+    }
+
     /* ================= КОНСОЛЬ WINDOWS ================= */
     #console-screen {
       min-height: 100vh;
@@ -820,6 +1018,42 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 </head>
 <body>
+
+  <!-- ЭКРАН НОЧНОЙ БЛОКИРОВКИ (00:00 - 05:59) -->
+  <div id="night-lock-overlay" class="hidden">
+    <div class="night-lock-title">ложись спать, поздно уже.</div>
+    <div class="night-lock-sub" id="night-lock-clock">WorldChat закрыт на ночь</div>
+  </div>
+
+  <!-- ОВЕРЛЕЙ РУССКОЙ РУЛЕТКИ (!duel в личке) -->
+  <div id="russian-roulette-overlay" class="hidden">
+    <div class="rr-top-player" id="rr-top-player">Соперник</div>
+
+    <div class="rr-center-stage">
+      <div class="rr-status-text" id="rr-status-text">Барабан на 6 камор, 1 боевой патрон</div>
+
+      <div class="rr-cylinder-wrap" id="rr-cylinder-wrap">
+        <div class="rr-chamber" data-idx="0" style="top: 4px; left: 86px;">1</div>
+        <div class="rr-chamber" data-idx="1" style="top: 44px; left: 164px;">2</div>
+        <div class="rr-chamber" data-idx="2" style="top: 126px; left: 164px;">3</div>
+        <div class="rr-chamber" data-idx="3" style="top: 166px; left: 86px;">?</div>
+        <div class="rr-chamber" data-idx="4" style="top: 126px; left: 8px;">5</div>
+        <div class="rr-chamber" data-idx="5" style="top: 44px; left: 8px;">6</div>
+        <div class="rr-turn-label" id="rr-turn-label">Ход VL</div>
+      </div>
+
+      <div class="rr-timer-text" id="rr-timer-text">10с</div>
+    </div>
+
+    <div class="rr-bottom-area">
+      <div class="rr-actions-row" id="rr-actions-row">
+        <button type="button" class="rr-btn-self" id="rr-btn-self" onclick="handleRrShoot('self')">в себя</button>
+        <button type="button" class="rr-btn-opponent" id="rr-btn-opponent" onclick="handleRrShoot('opponent')">в противника</button>
+      </div>
+      <div class="rr-bottom-player" id="rr-bottom-player">Вы</div>
+      <button type="button" class="rr-btn-close hidden" id="rr-btn-close" onclick="closeRrOverlay()">Вернуться в личку</button>
+    </div>
+  </div>
 
   <!-- 1. ЭКРАН ВХОДА -->
   <div id="auth-screen">
@@ -941,6 +1175,8 @@
     const SYSTEM_MSG_TTL_MS = 30 * 1000;
     const ONLINE_TTL_MS = 45 * 1000;
     const CREATOR_NICK = "VL";
+    const RR_TURN_SECONDS = 10;
+    const RR_WIN_XP = 10;
 
     const LEVEL_RANKS = [
       { level: 1, title: "Новичок" },
@@ -993,6 +1229,15 @@
       if (lvl <= 80) return 80;
       if (lvl <= 90) return 90;
       return 100;
+    }
+
+    function getTotalXpForLevel(targetLevel) {
+      const safeLvl = Math.max(1, Math.floor(Number(targetLevel) || 1));
+      let total = 0;
+      for (let l = 1; l < safeLvl; l++) {
+        total += getXpCostForLevel(l);
+      }
+      return total;
     }
 
     function getLevelProgressFromXp(rawXp) {
@@ -1054,6 +1299,7 @@
     let cloudGuests = {};
     let cloudPresence = {};
     let cloudDirectMessages = {};
+    let cloudRrGames = {};
 
     let activeDmPeerKey = null;
     let activeDmPeerNick = null;
@@ -1067,6 +1313,12 @@
 
     let spunRouletteIds = new Set();
     let finishedRouletteResults = {};
+
+    let currentRrGameId = null;
+    let rrTimerInterval = null;
+    let rrAutoTimeoutHandle = null;
+    let rrRewardGivenGames = new Set();
+    let rrDismissedGames = new Set();
 
     function sanitizeKey(str) {
       return encodeURIComponent(str.trim().toLowerCase()).replace(/\./g, "%2E");
@@ -1154,7 +1406,31 @@
       return cloudBannedDevices.includes(getDeviceId());
     }
 
+    function isNightBlockedNow() {
+      const hour = new Date().getHours();
+      return hour >= 0 && hour < 6;
+    }
+
+    function syncNightLockOverlay() {
+      const overlay = document.getElementById("night-lock-overlay");
+      const clockSub = document.getElementById("night-lock-clock");
+      if (!overlay) return;
+
+      if (isNightBlockedNow()) {
+        overlay.classList.remove("hidden");
+        if (clockSub) {
+          const now = new Date();
+          const hh = String(now.getHours()).padStart(2, "0");
+          const mm = String(now.getMinutes()).padStart(2, "0");
+          clockSub.textContent = `Сейчас ${hh}:${mm} — сайт заблокирован до 06:00`;
+        }
+      } else {
+        overlay.classList.add("hidden");
+      }
+    }
+
     function updateClock() {
+      syncNightLockOverlay();
       const el = document.getElementById("header-clock");
       if (!el) return;
       const now = new Date();
@@ -1290,6 +1566,304 @@
         alert("Не удалось отправить мем в базу. Проверьте правила Firebase.");
       }
     }
+
+    // ================= РУССКАЯ РУЛЕТКА (!duel в личке) =================
+    function formatPlayerBannerText(nick, key) {
+      if (!nick) return "Игрок";
+      if (key && cloudUsers[key]) {
+        const u = cloudUsers[key];
+        const rank = getActiveUserRank(u);
+        let roleText = "";
+        if (u.role === "creator") roleText = "(Создатель)";
+        else if (u.role === "admin") roleText = "(Админ)";
+        return `${u.nick}${roleText}[${rank}]`;
+      }
+      return nick;
+    }
+
+    function clearRrTimers() {
+      clearInterval(rrTimerInterval);
+      rrTimerInterval = null;
+      clearTimeout(rrAutoTimeoutHandle);
+      rrAutoTimeoutHandle = null;
+    }
+
+    function closeRrOverlay() {
+      clearRrTimers();
+      if (currentRrGameId) {
+        rrDismissedGames.add(currentRrGameId);
+      }
+      currentRrGameId = null;
+      const overlay = document.getElementById("russian-roulette-overlay");
+      if (overlay) overlay.classList.add("hidden");
+    }
+
+    async function startRussianDuelInDm() {
+      if (!currentUser || !currentUser.key || !activeDmPeerKey) {
+        alert("Русская рулетка (!duel) доступна только в личном чате с собеседником.");
+        return;
+      }
+
+      const roomKey = getDmRoomKey(currentUser.key, activeDmPeerKey);
+      const gameId = "rr_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
+      const liveChamber = pickRandomIndex(6);
+      const now = Date.now();
+
+      const gameData = {
+        id: gameId,
+        roomKey: roomKey,
+        playerAKey: currentUser.key,
+        playerANick: currentUser.nick,
+        playerBKey: activeDmPeerKey,
+        playerBNick: activeDmPeerNick || activeDmPeerKey,
+        turnKey: currentUser.key,
+        turnNick: currentUser.nick,
+        turnDeadline: now + RR_TURN_SECONDS * 1000,
+        liveChamber: liveChamber,
+        currentChamber: 0,
+        firedChambers: [],
+        status: "active",
+        loserKey: null,
+        loserNick: null,
+        winnerKey: null,
+        winnerNick: null,
+        lastActionText: `${currentUser.nick} начал русскую рулетку`,
+        rewardClaimedBy: {},
+        updatedAt: now
+      };
+
+      rrDismissedGames.delete(gameId);
+      await db.ref(`rrGames/${roomKey}/${gameId}`).set(gameData);
+
+      const seenMap = {};
+      seenMap[currentUser.key] = true;
+      await db.ref("dms/" + roomKey).push({
+        type: "rr_invite",
+        gameId: gameId,
+        fromKey: currentUser.key,
+        toKey: activeDmPeerKey,
+        nick: currentUser.nick,
+        text: `запустил русскую рулетку против ${activeDmPeerNick || activeDmPeerKey}!`,
+        ts: now,
+        seenBy: seenMap
+      });
+    }
+
+    async function handleRrShoot(mode, isAutoTimeout = false) {
+      if (!currentRrGameId || !currentUser) return;
+      const game = cloudRrGames[currentRrGameId];
+      if (!game || game.status !== "active") return;
+      if (game.turnKey !== currentUser.key) return;
+
+      clearRrTimers();
+
+      const isCreatorUser = !currentUser.isGuest && cloudUsers[currentUser.key] && cloudUsers[currentUser.key].role === "creator";
+      const isCreatorOpp = activeDmPeerKey && cloudUsers[activeDmPeerKey] && cloudUsers[activeDmPeerKey].role === "creator";
+      const opponentKey = game.playerAKey === currentUser.key ? game.playerBKey : game.playerAKey;
+      const opponentNick = game.playerAKey === currentUser.key ? game.playerBNick : game.playerANick;
+
+      let targetKey = mode === "opponent" ? opponentKey : currentUser.key;
+      let targetNick = mode === "opponent" ? opponentNick : currentUser.nick;
+      let actionLabel = mode === "opponent"
+        ? `${currentUser.nick} навёл на ${opponentNick}`
+        : (isAutoTimeout ? `Время вышло! ${currentUser.nick} выбрал себя` : `${currentUser.nick} направил в себя`);
+
+      const chamberIdx = Number(game.currentChamber || 0) % 6;
+      const nextFired = Array.isArray(game.firedChambers) ? [...game.firedChambers] : [];
+      if (!nextFired.includes(chamberIdx)) {
+        nextFired.push(chamberIdx);
+      }
+
+      let isLiveHit = chamberIdx === Number(game.liveChamber);
+      if (isLiveHit && targetKey === currentUser.key && isCreatorUser) {
+        isLiveHit = false;
+        actionLabel += " — осечка (Создатель бессмертен)!";
+      } else if (isLiveHit && targetKey === opponentKey && isCreatorOpp) {
+        isLiveHit = false;
+        actionLabel += ` — осечка (${opponentNick} под защитой Создателя)!`;
+      }
+
+      const now = Date.now();
+      const nextChamber = (chamberIdx + 1) % 6;
+
+      if (isLiveHit) {
+        const winnerKey = targetKey === currentUser.key ? opponentKey : currentUser.key;
+        const winnerNick = targetKey === currentUser.key ? opponentNick : currentUser.nick;
+        const finishText = `ВЫСТРЕЛ! ${targetNick} выбыл. Победил ${winnerNick} (+${RR_WIN_XP} баллов)!`;
+
+        await db.ref(`rrGames/${game.roomKey}/${game.id}`).update({
+          currentChamber: nextChamber,
+          firedChambers: nextFired,
+          status: "finished",
+          loserKey: targetKey,
+          loserNick: targetNick,
+          winnerKey: winnerKey,
+          winnerNick: winnerNick,
+          lastActionText: finishText,
+          updatedAt: now
+        });
+
+        if (winnerKey === currentUser.key && !currentUser.isGuest && !rrRewardGivenGames.has(game.id)) {
+          rrRewardGivenGames.add(game.id);
+          await db.ref(`rrGames/${game.roomKey}/${game.id}/rewardClaimedBy/${currentUser.key}`).set(true);
+          await addXP(RR_WIN_XP);
+        }
+      } else {
+        const nextTurnKey = mode === "opponent" ? opponentKey : currentUser.key;
+        const nextTurnNick = mode === "opponent" ? opponentNick : currentUser.nick;
+        const blankText = `${actionLabel} — холостой! Ход переходит к ${nextTurnNick}.`;
+
+        await db.ref(`rrGames/${game.roomKey}/${game.id}`).update({
+          currentChamber: nextChamber,
+          firedChambers: nextFired,
+          turnKey: nextTurnKey,
+          turnNick: nextTurnNick,
+          turnDeadline: now + RR_TURN_SECONDS * 1000,
+          lastActionText: blankText,
+          updatedAt: now
+        });
+      }
+    }
+
+    function renderRrOverlay() {
+      const overlay = document.getElementById("russian-roulette-overlay");
+      if (!overlay) return;
+
+      if (!currentUser || !currentRrGameId || rrDismissedGames.has(currentRrGameId)) {
+        overlay.classList.add("hidden");
+        clearRrTimers();
+        return;
+      }
+
+      const game = cloudRrGames[currentRrGameId];
+      if (!game) {
+        overlay.classList.add("hidden");
+        clearRrTimers();
+        return;
+      }
+
+      overlay.classList.remove("hidden");
+
+      const myKey = currentUser.key;
+      const amPlayerA = game.playerAKey === myKey;
+      const oppKey = amPlayerA ? game.playerBKey : game.playerAKey;
+      const oppNick = amPlayerA ? game.playerBNick : game.playerANick;
+
+      document.getElementById("rr-top-player").textContent = formatPlayerBannerText(oppNick, oppKey);
+      document.getElementById("rr-bottom-player").textContent = formatPlayerBannerText(currentUser.nick, myKey);
+      document.getElementById("rr-status-text").textContent = game.lastActionText || "Барабан на 6 камор, 1 боевой патрон";
+
+      const chambers = overlay.querySelectorAll(".rr-chamber");
+      const firedSet = new Set(Array.isArray(game.firedChambers) ? game.firedChambers : []);
+      chambers.forEach(el => {
+        const idx = Number(el.dataset.idx);
+        el.classList.remove("fired-blank", "fired-live", "active-shot");
+        if (idx === Number(game.currentChamber)) {
+          el.classList.add("active-shot");
+        }
+        if (game.status === "finished" && idx === Number(game.liveChamber)) {
+          el.classList.add("fired-live");
+          el.textContent = "!";
+        } else if (firedSet.has(idx)) {
+          el.classList.add("fired-blank");
+          el.textContent = "×";
+        } else {
+          el.textContent = idx === 3 ? "?" : String(idx + 1);
+        }
+      });
+
+      const actionsRow = document.getElementById("rr-actions-row");
+      const closeBtn = document.getElementById("rr-btn-close");
+      const selfBtn = document.getElementById("rr-btn-self");
+      const oppBtn = document.getElementById("rr-btn-opponent");
+      const turnLabel = document.getElementById("rr-turn-label");
+      const timerEl = document.getElementById("rr-timer-text");
+
+      clearRrTimers();
+
+      if (game.status === "finished") {
+        turnLabel.textContent = `Победил ${game.winnerNick || ""}`;
+        timerEl.textContent = "Конец раунда";
+        actionsRow.classList.add("hidden");
+        closeBtn.classList.remove("hidden");
+
+        if (
+          game.winnerKey === myKey &&
+          !currentUser.isGuest &&
+          !rrRewardGivenGames.has(game.id) &&
+          !(game.rewardClaimedBy && game.rewardClaimedBy[myKey])
+        ) {
+          rrRewardGivenGames.add(game.id);
+          db.ref(`rrGames/${game.roomKey}/${game.id}/rewardClaimedBy/${myKey}`).set(true);
+          addXP(RR_WIN_XP);
+        }
+        return;
+      }
+
+      actionsRow.classList.remove("hidden");
+      closeBtn.classList.add("hidden");
+
+      const isMyTurn = game.turnKey === myKey;
+      turnLabel.textContent = isMyTurn ? "Ваш ход" : `Ход ${game.turnNick || oppNick}`;
+      selfBtn.disabled = !isMyTurn;
+      oppBtn.disabled = !isMyTurn;
+
+      const updateCountdown = () => {
+        const leftMs = Math.max(0, (game.turnDeadline || Date.now()) - Date.now());
+        const sec = Math.ceil(leftMs / 1000);
+        timerEl.textContent = `${sec}с`;
+      };
+
+      updateCountdown();
+      rrTimerInterval = setInterval(updateCountdown, 250);
+
+      if (isMyTurn) {
+        const delay = Math.max(0, (game.turnDeadline || Date.now()) - Date.now());
+        rrAutoTimeoutHandle = setTimeout(() => {
+          handleRrShoot("self", true);
+        }, delay);
+      }
+    }
+
+    db.ref("rrGames").on("value", snap => {
+      const raw = snap.val() || {};
+      const flat = {};
+      Object.values(raw).forEach(roomGames => {
+        if (!roomGames || typeof roomGames !== "object") return;
+        Object.entries(roomGames).forEach(([gId, gData]) => {
+          if (gData) flat[gId] = { id: gId, ...gData };
+        });
+      });
+      cloudRrGames = flat;
+
+      if (currentUser && currentUser.key) {
+        const activeForMe = Object.values(cloudRrGames)
+          .filter(g =>
+            g &&
+            g.status === "active" &&
+            (g.playerAKey === currentUser.key || g.playerBKey === currentUser.key) &&
+            !rrDismissedGames.has(g.id)
+          )
+          .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
+
+        if (activeForMe) {
+          currentRrGameId = activeForMe.id;
+          if (activeForMe.playerAKey === currentUser.key) {
+            activeDmPeerKey = activeForMe.playerBKey;
+            activeDmPeerNick = activeForMe.playerBNick;
+          } else {
+            activeDmPeerKey = activeForMe.playerAKey;
+            activeDmPeerNick = activeForMe.playerANick;
+          }
+          renderRrOverlay();
+          return;
+        }
+      }
+
+      if (currentRrGameId && cloudRrGames[currentRrGameId]) {
+        renderRrOverlay();
+      }
+    });
 
     // ================= ШТОРКА, ОНЛАЙН И ЛИЧНЫЕ ЧАТЫ =================
     function toggleDrawer() {
@@ -1586,6 +2160,7 @@
         updateHeaderUI(false);
         checkMuteAndBanState();
       }
+      if (currentRrGameId) renderRrOverlay();
     });
 
     db.ref("guests").on("value", snap => {
@@ -1836,7 +2411,10 @@
       }, 3 * 60 * 1000);
 
       clearInterval(stateCheckInterval);
-      stateCheckInterval = setInterval(checkMuteAndBanState, 2000);
+      stateCheckInterval = setInterval(() => {
+        syncNightLockOverlay();
+        checkMuteAndBanState();
+      }, 2000);
 
       clearInterval(dotRefreshInterval);
       dotRefreshInterval = setInterval(() => {
@@ -1853,6 +2431,7 @@
       activeDmPeerNick = null;
       unreadDmIdsByPeer = {};
       activeDeleteMsgId = null;
+      closeRrOverlay();
       hideMemeSuggestions();
       clearTimeout(deleteMenuHideTimer);
       clearTimeout(longPressTimer);
@@ -1926,7 +2505,7 @@
       if (!u) return;
 
       const oldXp = Number(u.xp || 0);
-      const newXp = oldXp + amount;
+      const newXp = Math.max(0, oldXp + amount);
       const oldLvl = getLevelProgressFromXp(oldXp).level;
       const newLvl = getLevelProgressFromXp(newXp).level;
 
@@ -1955,7 +2534,7 @@
       const input = document.getElementById("chat-input");
       if (!input || input.disabled) return;
       if (activeDmPeerKey && activeDmPeerNick) {
-        input.placeholder = `Личка с ${activeDmPeerNick}... (!рулетка, !meme)`;
+        input.placeholder = `Личка с ${activeDmPeerNick}... (!duel, !рулетка, !meme)`;
       } else {
         input.placeholder = "Написать сообщение...";
       }
@@ -2096,6 +2675,15 @@
       input.focus();
 
       try {
+        if (/^!duel\b/i.test(text)) {
+          if (!activeDmPeerKey) {
+            alert("Команда !duel работает только в личке! Откройте шторку справа и выберите собеседника.");
+            return;
+          }
+          await startRussianDuelInDm();
+          return;
+        }
+
         const memeMatch = /^!meme(?:\s+(.*))?$/i.exec(text);
         if (memeMatch) {
           const query = (memeMatch[1] || "").trim();
@@ -2348,6 +2936,40 @@
         const dmList = getDmMessagesForPeer(activeDmPeerKey);
 
         dmList.forEach(m => {
+          if (m.type === "rr_invite") {
+            const row = document.createElement("div");
+            row.className = "msg-row";
+            attachDeleteHoldHandlers(row, m);
+
+            const author = document.createElement("span");
+            author.className = "msg-author";
+            author.innerHTML = formatAuthorBadge(m);
+
+            const body = document.createElement("span");
+            body.className = "msg-text";
+            body.textContent = " " + m.text + " ";
+
+            const openBtn = document.createElement("button");
+            openBtn.type = "button";
+            openBtn.className = "btn-delete-msg";
+            openBtn.style.background = "#000000";
+            openBtn.style.color = "#ffffff";
+            openBtn.textContent = "Открыть дуэль";
+            openBtn.onclick = () => {
+              if (m.gameId && cloudRrGames[m.gameId]) {
+                rrDismissedGames.delete(m.gameId);
+                currentRrGameId = m.gameId;
+                renderRrOverlay();
+              }
+            };
+
+            row.appendChild(author);
+            row.appendChild(body);
+            row.appendChild(openBtn);
+            area.appendChild(row);
+            return;
+          }
+
           if (m.type === "meme") {
             area.appendChild(buildMemeCard(m, true, now));
             return;
@@ -2577,7 +3199,7 @@
 
       const out = document.getElementById("console-output");
       if (!out.innerHTML) {
-        printConsole("WorldChat OS [Version 2.2 - Cloud]\nВведите /help для просмотра доступных команд.\n");
+        printConsole("WorldChat OS [Version 2.3 - Cloud]\nВведите /help для просмотра доступных команд.\n");
       }
     }
 
@@ -2656,6 +3278,7 @@
         helpText += "  /profile [ник] — профиль пользователя (имя, уровень, звание)\n";
         helpText += "  В чате/личке: !рулетка [вар1] [вар2] ... — колесо судьбы\n";
         helpText += "  В чате/личке: !meme [название] — отправить картинку мема\n";
+        helpText += "  Только в личке: !duel — русская рулетка (6 камор, 10с на ход, +10 баллов победителю)\n";
         if (role !== "guest") {
           helpText += "  /redpin [старый_пин] [новый_пин] — сменить ПИН-код\n";
           helpText += "  /delack [пин] — удалить свой аккаунт навсегда\n";
@@ -2674,6 +3297,7 @@
           helpText += "  ///setadmin [ник] — выдать права Админа\n";
           helpText += "  ///unsetadmin [ник] — забрать права Админа\n";
           helpText += "  ///password [ник] — посмотреть ПИН-код аккаунта\n";
+          helpText += "  ///level [ник] [уровень] — выдать уровень пользователю\n";
         }
         printConsole(helpText);
         return;
@@ -2981,6 +3605,37 @@
           return;
         }
 
+        if (cmd === "///level") {
+          if (parts.length < 3) {
+            printConsole("Использование: ///level [ник] [уровень]", true);
+            return;
+          }
+          const lvlVal = parseInt(parts[parts.length - 1], 10);
+          const targetName = parts.slice(1, -1).join(" ").trim();
+          if (!targetName || isNaN(lvlVal) || lvlVal < 1) {
+            printConsole("Ошибка: укажите корректный ник и уровень (от 1).", true);
+            return;
+          }
+          const key = findUserKey(targetName);
+          if (!key || !cloudUsers[key]) {
+            printConsole("Ошибка: пользователь не найден.", true);
+            return;
+          }
+          const newXp = getTotalXpForLevel(lvlVal);
+          const autoRank = getDefaultRankForLevel(lvlVal);
+          await db.ref("users/" + key).update({
+            xp: newXp,
+            activeRank: autoRank
+          });
+          cloudUsers[key].xp = newXp;
+          cloudUsers[key].activeRank = autoRank;
+          if (key === currentUser.key) {
+            updateHeaderUI(true);
+          }
+          printConsole(`Успешно: пользователю ${cloudUsers[key].nick} выдан ${lvlVal} уровень (${newXp} xp).`);
+          return;
+        }
+
         if (cmd === "///setadmin") {
           const targetName = parts.slice(1).join(" ");
           const key = findUserKey(targetName);
@@ -3023,6 +3678,8 @@
         e.preventDefault();
       }
     });
+
+    syncNightLockOverlay();
   </script>
 </body>
 </html>
