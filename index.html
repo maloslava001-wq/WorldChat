@@ -268,7 +268,6 @@
       font-size: 0.9em;
     }
 
-    /* Рабочая зона чата + ручка шторки */
     .chat-body-row {
       flex: 1;
       display: flex;
@@ -361,7 +360,6 @@
       color: #333333;
     }
 
-    /* Карточка рулетки в чате и личке */
     .roulette-card {
       align-self: flex-start;
       border: 3px solid #000000;
@@ -425,7 +423,6 @@
       flex-shrink: 0;
     }
 
-    /* Кнопка-ручка "<" в рамке справа */
     .drawer-handle {
       width: 34px;
       align-self: center;
@@ -459,7 +456,6 @@
       transition: transform 0.22s ease;
     }
 
-    /* Выдвижная боковая панель (сжимает интерфейс при открытии) */
     .side-drawer {
       width: 0;
       min-width: 0;
@@ -528,7 +524,6 @@
       margin-top: 6px;
     }
 
-    /* Кнопки личных чатов с пользователями в онлайне */
     .dm-buttons-list {
       display: flex;
       flex-direction: column;
@@ -623,7 +618,6 @@
       color: #ffffff;
     }
 
-    /* Подсказка для мемов по !meme */
     .meme-suggest-box {
       position: sticky;
       bottom: 54px;
@@ -669,7 +663,6 @@
       color: #000000;
     }
 
-    /* Нижняя строка ввода и кнопка "Отправить" */
     .chat-input-bar {
       display: flex;
       align-items: stretch;
@@ -737,7 +730,33 @@
       -webkit-user-select: none;
     }
 
+    .rr-surrender-btn {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 9995;
+      padding: 8px 14px;
+      font-size: clamp(13px, 3.4vw, 16px);
+      font-weight: bold;
+      background: #1b0000;
+      color: #ff6666;
+      border: 2px solid #ff4444;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .rr-surrender-btn:hover:not(:disabled) {
+      background: #ff2222;
+      color: #ffffff;
+    }
+
+    .rr-surrender-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
     .rr-top-player {
+      margin-top: 34px;
       font-size: clamp(18px, 4.5vw, 26px);
       font-weight: bold;
       text-align: center;
@@ -760,6 +779,7 @@
       color: #dddddd;
       text-align: center;
       min-height: 24px;
+      max-width: 620px;
     }
 
     .rr-cylinder-wrap {
@@ -1027,10 +1047,12 @@
 
   <!-- ОВЕРЛЕЙ РУССКОЙ РУЛЕТКИ (!duel в личке) -->
   <div id="russian-roulette-overlay" class="hidden">
+    <button type="button" class="rr-surrender-btn" id="rr-surrender-btn" onclick="handleRrSurrender()">Сдаться</button>
+
     <div class="rr-top-player" id="rr-top-player">Соперник</div>
 
     <div class="rr-center-stage">
-      <div class="rr-status-text" id="rr-status-text">Барабан на 6 камор, 1 боевой патрон</div>
+      <div class="rr-status-text" id="rr-status-text">Барабан на 6 камор, 1 гарантированный боевой патрон</div>
 
       <div class="rr-cylinder-wrap" id="rr-cylinder-wrap">
         <div class="rr-chamber" data-idx="0" style="top: 4px; left: 86px;">1</div>
@@ -1177,6 +1199,8 @@
     const CREATOR_NICK = "VL";
     const RR_TURN_SECONDS = 10;
     const RR_WIN_XP = 10;
+    const RR_SURRENDER_WIN_XP = 15;
+    const RR_SURRENDER_PENALTY_XP = 1;
 
     const LEVEL_RANKS = [
       { level: 1, title: "Новичок" },
@@ -1318,6 +1342,7 @@
     let rrTimerInterval = null;
     let rrAutoTimeoutHandle = null;
     let rrRewardGivenGames = new Set();
+    let rrPenaltyGivenGames = new Set();
     let rrDismissedGames = new Set();
 
     function sanitizeKey(str) {
@@ -1606,6 +1631,20 @@
       return remaining[pickRandomIndex(remaining.length)];
     }
 
+    async function applyXpToUserKey(targetKey, deltaXp) {
+      if (!targetKey || !deltaXp) return;
+      if (currentUser && currentUser.key === targetKey && !currentUser.isGuest) {
+        await addXP(deltaXp);
+        return;
+      }
+      const targetUser = cloudUsers[targetKey];
+      if (!targetUser) return;
+      const currentXp = Math.max(0, Number(targetUser.xp || 0));
+      const nextXp = Math.max(0, currentXp + deltaXp);
+      await db.ref(`users/${targetKey}/xp`).set(nextXp);
+      targetUser.xp = nextXp;
+    }
+
     async function startRussianDuelInDm() {
       if (!currentUser || !currentUser.key || !activeDmPeerKey) {
         alert("Русская рулетка (!duel) доступна только в личном чате с собеседником.");
@@ -1631,12 +1670,16 @@
         currentChamber: 0,
         firedChambers: [],
         status: "active",
+        surrenderedByKey: null,
+        surrenderedByNick: null,
         loserKey: null,
         loserNick: null,
         winnerKey: null,
         winnerNick: null,
-        lastActionText: `${currentUser.nick} начал русскую рулетку (1 боевой на барабан)`,
+        rewardXp: RR_WIN_XP,
+        lastActionText: `${currentUser.nick} начал русскую рулетку (1 гарантированный боевой)`,
         rewardClaimedBy: {},
+        penaltyClaimedBy: {},
         updatedAt: now
       };
 
@@ -1654,6 +1697,44 @@
         text: `запустил русскую рулетку против ${activeDmPeerNick || activeDmPeerKey}!`,
         ts: now,
         seenBy: seenMap
+      });
+    }
+
+    async function handleRrSurrender() {
+      if (!currentRrGameId || !currentUser) return;
+      const game = cloudRrGames[currentRrGameId];
+      if (!game || game.status !== "active") return;
+
+      clearRrTimers();
+
+      const surrendererKey = currentUser.key;
+      const surrendererNick = currentUser.nick;
+      const winnerKey = game.playerAKey === surrendererKey ? game.playerBKey : game.playerAKey;
+      const winnerNick = game.playerAKey === surrendererKey ? game.playerBNick : game.playerANick;
+      const now = Date.now();
+
+      let penaltyAppliedText = "";
+      if (!currentUser.isGuest && cloudUsers[surrendererKey]) {
+        const curXp = Math.max(0, Number(cloudUsers[surrendererKey].xp || 0));
+        if (curXp > 0) {
+          await applyXpToUserKey(surrendererKey, -RR_SURRENDER_PENALTY_XP);
+          penaltyAppliedText = ` (-${RR_SURRENDER_PENALTY_XP} балл сдавшемуся)`;
+        }
+      }
+
+      const finishText = `${surrendererNick} сдался! Победил ${winnerNick} (+${RR_SURRENDER_WIN_XP} баллов)${penaltyAppliedText}.`;
+
+      await db.ref(`rrGames/${game.roomKey}/${game.id}`).update({
+        status: "finished",
+        surrenderedByKey: surrendererKey,
+        surrenderedByNick: surrendererNick,
+        loserKey: surrendererKey,
+        loserNick: surrendererNick,
+        winnerKey: winnerKey,
+        winnerNick: winnerNick,
+        rewardXp: RR_SURRENDER_WIN_XP,
+        lastActionText: finishText,
+        updatedAt: now
       });
     }
 
@@ -1677,6 +1758,7 @@
 
       const now = Date.now();
 
+      // 1. Выстрел "в себя" (или авто-таймаут 10 сек): при холостом ход передаётся противнику
       if (mode !== "opponent") {
         let hitSelf = chamber1 === guaranteedLive;
         if (hitSelf && isCreatorUser) hitSelf = false;
@@ -1692,6 +1774,7 @@
             loserNick: currentUser.nick,
             winnerKey: opponentKey,
             winnerNick: opponentNick,
+            rewardXp: RR_WIN_XP,
             lastActionText: finishText,
             updatedAt: now
           });
@@ -1715,6 +1798,7 @@
         return;
       }
 
+      // 2. Выстрел "в противника": если холостой — сразу стреляем "в себя", а затем ход противнику
       let hitOpponent = chamber1 === guaranteedLive;
       if (hitOpponent && isCreatorOpp) hitOpponent = false;
 
@@ -1729,6 +1813,7 @@
           loserNick: opponentNick,
           winnerKey: currentUser.key,
           winnerNick: currentUser.nick,
+          rewardXp: RR_WIN_XP,
           lastActionText: finishText,
           updatedAt: now
         });
@@ -1743,7 +1828,7 @@
       if (hitSelfSecond && isCreatorUser) hitSelfSecond = false;
 
       if (hitSelfSecond) {
-        const finishText = `В ${opponentNick} холостой, а при выстреле в себя сработал боевой! ${currentUser.nick} выбыл. Победил ${opponentNick} (+${RR_WIN_XP} баллов)!`;
+        const finishText = `В ${opponentNick} холостой, затем в себя — боевой! ${currentUser.nick} выбыл. Победил ${opponentNick} (+${RR_WIN_XP} баллов)!`;
         await db.ref(`rrGames/${game.roomKey}/${game.id}`).update({
           currentChamber: (chamber2 + 1) % 6,
           firedChambers: firedList,
@@ -1753,6 +1838,7 @@
           loserNick: currentUser.nick,
           winnerKey: opponentKey,
           winnerNick: opponentNick,
+          rewardXp: RR_WIN_XP,
           lastActionText: finishText,
           updatedAt: now
         });
@@ -1766,86 +1852,9 @@
         turnKey: opponentKey,
         turnNick: opponentNick,
         turnDeadline: now + RR_TURN_SECONDS * 1000,
-        lastActionText: `В ${opponentNick} холостой, затем в себя — тоже холостой! Ход переходит к ${opponentNick}.`,
+        lastActionText: `В ${opponentNick} холостой, затем в себя — холостой! Ход переходит к ${opponentNick}.`,
         updatedAt: now
       });
-    }
-
-
-    async function handleRrShoot(mode, isAutoTimeout = false) {
-      if (!currentRrGameId || !currentUser) return;
-      const game = cloudRrGames[currentRrGameId];
-      if (!game || game.status !== "active") return;
-      if (game.turnKey !== currentUser.key) return;
-
-      clearRrTimers();
-
-      const isCreatorUser = !currentUser.isGuest && cloudUsers[currentUser.key] && cloudUsers[currentUser.key].role === "creator";
-      const isCreatorOpp = activeDmPeerKey && cloudUsers[activeDmPeerKey] && cloudUsers[activeDmPeerKey].role === "creator";
-      const opponentKey = game.playerAKey === currentUser.key ? game.playerBKey : game.playerAKey;
-      const opponentNick = game.playerAKey === currentUser.key ? game.playerBNick : game.playerANick;
-
-      let targetKey = mode === "opponent" ? opponentKey : currentUser.key;
-      let targetNick = mode === "opponent" ? opponentNick : currentUser.nick;
-      let actionLabel = mode === "opponent"
-        ? `${currentUser.nick} навёл на ${opponentNick}`
-        : (isAutoTimeout ? `Время вышло! ${currentUser.nick} выбрал себя` : `${currentUser.nick} направил в себя`);
-
-      const chamberIdx = Number(game.currentChamber || 0) % 6;
-      const nextFired = Array.isArray(game.firedChambers) ? [...game.firedChambers] : [];
-      if (!nextFired.includes(chamberIdx)) {
-        nextFired.push(chamberIdx);
-      }
-
-      let isLiveHit = chamberIdx === Number(game.liveChamber);
-      if (isLiveHit && targetKey === currentUser.key && isCreatorUser) {
-        isLiveHit = false;
-        actionLabel += " — осечка (Создатель бессмертен)!";
-      } else if (isLiveHit && targetKey === opponentKey && isCreatorOpp) {
-        isLiveHit = false;
-        actionLabel += ` — осечка (${opponentNick} под защитой Создателя)!`;
-      }
-
-      const now = Date.now();
-      const nextChamber = (chamberIdx + 1) % 6;
-
-      if (isLiveHit) {
-        const winnerKey = targetKey === currentUser.key ? opponentKey : currentUser.key;
-        const winnerNick = targetKey === currentUser.key ? opponentNick : currentUser.nick;
-        const finishText = `ВЫСТРЕЛ! ${targetNick} выбыл. Победил ${winnerNick} (+${RR_WIN_XP} баллов)!`;
-
-        await db.ref(`rrGames/${game.roomKey}/${game.id}`).update({
-          currentChamber: nextChamber,
-          firedChambers: nextFired,
-          status: "finished",
-          loserKey: targetKey,
-          loserNick: targetNick,
-          winnerKey: winnerKey,
-          winnerNick: winnerNick,
-          lastActionText: finishText,
-          updatedAt: now
-        });
-
-        if (winnerKey === currentUser.key && !currentUser.isGuest && !rrRewardGivenGames.has(game.id)) {
-          rrRewardGivenGames.add(game.id);
-          await db.ref(`rrGames/${game.roomKey}/${game.id}/rewardClaimedBy/${currentUser.key}`).set(true);
-          await addXP(RR_WIN_XP);
-        }
-      } else {
-        const nextTurnKey = mode === "opponent" ? opponentKey : currentUser.key;
-        const nextTurnNick = mode === "opponent" ? opponentNick : currentUser.nick;
-        const blankText = `${actionLabel} — холостой! Ход переходит к ${nextTurnNick}.`;
-
-        await db.ref(`rrGames/${game.roomKey}/${game.id}`).update({
-          currentChamber: nextChamber,
-          firedChambers: nextFired,
-          turnKey: nextTurnKey,
-          turnNick: nextTurnNick,
-          turnDeadline: now + RR_TURN_SECONDS * 1000,
-          lastActionText: blankText,
-          updatedAt: now
-        });
-      }
     }
 
     function renderRrOverlay() {
@@ -1874,7 +1883,7 @@
 
       document.getElementById("rr-top-player").textContent = formatPlayerBannerText(oppNick, oppKey);
       document.getElementById("rr-bottom-player").textContent = formatPlayerBannerText(currentUser.nick, myKey);
-      document.getElementById("rr-status-text").textContent = game.lastActionText || "Барабан на 6 камор, 1 боевой патрон";
+      document.getElementById("rr-status-text").textContent = game.lastActionText || "Барабан на 6 камор, 1 гарантированный боевой патрон";
 
       const chambers = overlay.querySelectorAll(".rr-chamber");
       const firedSet = new Set(Array.isArray(game.firedChambers) ? game.firedChambers : []);
@@ -1884,7 +1893,7 @@
         if (idx === Number(game.currentChamber)) {
           el.classList.add("active-shot");
         }
-        if (game.status === "finished" && idx === Number(game.liveChamber)) {
+        if (game.status === "finished" && idx === Number(game.liveChamber) && !game.surrenderedByKey) {
           el.classList.add("fired-live");
           el.textContent = "!";
         } else if (firedSet.has(idx)) {
@@ -1897,6 +1906,7 @@
 
       const actionsRow = document.getElementById("rr-actions-row");
       const closeBtn = document.getElementById("rr-btn-close");
+      const surrenderBtn = document.getElementById("rr-surrender-btn");
       const selfBtn = document.getElementById("rr-btn-self");
       const oppBtn = document.getElementById("rr-btn-opponent");
       const turnLabel = document.getElementById("rr-turn-label");
@@ -1908,8 +1918,10 @@
         turnLabel.textContent = `Победил ${game.winnerNick || ""}`;
         timerEl.textContent = "Конец раунда";
         actionsRow.classList.add("hidden");
+        surrenderBtn.classList.add("hidden");
         closeBtn.classList.remove("hidden");
 
+        const rewardAmount = Number(game.rewardXp || RR_WIN_XP);
         if (
           game.winnerKey === myKey &&
           !currentUser.isGuest &&
@@ -1918,11 +1930,13 @@
         ) {
           rrRewardGivenGames.add(game.id);
           db.ref(`rrGames/${game.roomKey}/${game.id}/rewardClaimedBy/${myKey}`).set(true);
-          addXP(RR_WIN_XP);
+          addXP(rewardAmount);
         }
         return;
       }
 
+      surrenderBtn.classList.remove("hidden");
+      surrenderBtn.disabled = false;
       actionsRow.classList.remove("hidden");
       closeBtn.classList.add("hidden");
 
@@ -2627,7 +2641,7 @@
       const u = cloudUsers[currentUser.key];
       if (!u) return;
 
-      const oldXp = Number(u.xp || 0);
+      const oldXp = Math.max(0, Number(u.xp || 0));
       const newXp = Math.max(0, oldXp + amount);
       const oldLvl = getLevelProgressFromXp(oldXp).level;
       const newLvl = getLevelProgressFromXp(newXp).level;
@@ -3322,7 +3336,7 @@
 
       const out = document.getElementById("console-output");
       if (!out.innerHTML) {
-        printConsole("WorldChat OS [Version 2.3 - Cloud]\nВведите /help для просмотра доступных команд.\n");
+        printConsole("WorldChat OS [Version 2.4 - Cloud]\nВведите /help для просмотра доступных команд.\n");
       }
     }
 
@@ -3401,7 +3415,7 @@
         helpText += "  /profile [ник] — профиль пользователя (имя, уровень, звание)\n";
         helpText += "  В чате/личке: !рулетка [вар1] [вар2] ... — колесо судьбы\n";
         helpText += "  В чате/личке: !meme [название] — отправить картинку мема\n";
-        helpText += "  Только в личке: !duel — русская рулетка (6 камор, 10с на ход, +10 баллов победителю)\n";
+        helpText += "  Только в личке: !duel — русская рулетка (6 камор, 10с на ход, +10/+15 баллов, сдаться -1 балл)\n";
         if (role !== "guest") {
           helpText += "  /redpin [старый_пин] [новый_пин] — сменить ПИН-код\n";
           helpText += "  /delack [пин] — удалить свой аккаунт навсегда\n";
