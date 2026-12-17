@@ -252,6 +252,11 @@
       font-weight: bold;
     }
 
+    .user-rang-tag {
+      color: #444444;
+      font-size: 0.9em;
+    }
+
     /* Рабочая зона чата + ручка шторки */
     .chat-body-row {
       flex: 1;
@@ -290,6 +295,14 @@
       word-break: break-word;
       user-select: none;
       -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    .msg-row.hold-ready {
+      background: #fff5f5;
+      outline: 2px dashed #d92b2b;
+      border-radius: 3px;
+      padding: 2px 4px;
     }
 
     .msg-author {
@@ -300,7 +313,7 @@
       color: #000000;
     }
 
-    /* Карточка рулетки в чате */
+    /* Карточка рулетки в чате и личке */
     .roulette-card {
       align-self: flex-start;
       border: 3px solid #000000;
@@ -310,6 +323,9 @@
       flex-direction: column;
       gap: 8px;
       max-width: 100%;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
     }
 
     .roulette-header {
@@ -826,9 +842,11 @@
 
     const DAY_MS = 24 * 60 * 60 * 1000;
     const WEEK_MS = 7 * DAY_MS;
+    const SYSTEM_MSG_TTL_MS = 30 * 1000;
     const ONLINE_TTL_MS = 45 * 1000;
     const CREATOR_NICK = "VL";
 
+    // Знаковые звания за уровни
     const LEVEL_RANKS = [
       { level: 1, title: "Новичок" },
       { level: 10, title: "Глупыш" },
@@ -848,6 +866,63 @@
       "#9b5de5", "#00bbf9", "#f15bb5", "#38b000",
       "#ff9f1c", "#4cc9f0"
     ];
+
+    // Плавная шкала стоимости перехода на следующий уровень (от текущего lvl к lvl + 1):
+    // 1–5 ур. (30 очков), 6–10 ур. (40 очков), 11–20 ур. (50 очков), 21–30 ур. (60 очков),
+    // 31–60 ур. (70 очков), 61–80 ур. (80 очков), 81–90 ур. (90 очков), 91–100+ ур. (100 очков)
+    function getXpCostForLevel(lvl) {
+      if (lvl <= 5) return 30;
+      if (lvl <= 10) return 40;
+      if (lvl <= 20) return 50;
+      if (lvl <= 30) return 60;
+      if (lvl <= 60) return 70;
+      if (lvl <= 80) return 80;
+      if (lvl <= 90) return 90;
+      return 100;
+    }
+
+    function getLevelProgressFromXp(rawXp) {
+      let remaining = Math.max(0, Math.floor(Number(rawXp) || 0));
+      let level = 1;
+
+      while (true) {
+        const needed = getXpCostForLevel(level);
+        if (remaining >= needed) {
+          remaining -= needed;
+          level += 1;
+        } else {
+          return {
+            level: level,
+            currentInLevel: remaining,
+            neededForNext: needed
+          };
+        }
+      }
+    }
+
+    function getUnlockedRanks(level) {
+      return LEVEL_RANKS.filter(r => level >= r.level).map(r => r.title);
+    }
+
+    function getDefaultRankForLevel(level) {
+      let current = LEVEL_RANKS[0].title;
+      for (const item of LEVEL_RANKS) {
+        if (level >= item.level) {
+          current = item.title;
+        }
+      }
+      return current;
+    }
+
+    function getActiveUserRank(userObj) {
+      if (!userObj) return LEVEL_RANKS[0].title;
+      const { level } = getLevelProgressFromXp(userObj.xp || 0);
+      const unlocked = getUnlockedRanks(level);
+      if (userObj.activeRank && unlocked.includes(userObj.activeRank)) {
+        return userObj.activeRank;
+      }
+      return getDefaultRankForLevel(level);
+    }
 
     let currentUser = null;
     let cmdHistory = [];
@@ -873,23 +948,11 @@
 
     let activeDeleteMsgId = null;
     let deleteMenuHideTimer = null;
+    let longPressTimer = null;
+    let longPressTargetId = null;
 
     let spunRouletteIds = new Set();
     let finishedRouletteResults = {};
-
-    function getLevelFromXp(xp = 0) {
-      return Math.floor(Number(xp || 0) / 100) + 1;
-    }
-
-    function getTitleByLevel(level = 1) {
-      let title = LEVEL_RANKS[0].title;
-      for (const item of LEVEL_RANKS) {
-        if (level >= item.level) {
-          title = item.title;
-        }
-      }
-      return title;
-    }
 
     function sanitizeKey(str) {
       return encodeURIComponent(str.trim().toLowerCase()).replace(/\./g, "%2E");
@@ -1406,6 +1469,7 @@
         nick: nick,
         pin: pin,
         xp: 0,
+        activeRank: LEVEL_RANKS[0].title,
         role: isCreator ? "creator" : "user",
         banned: false,
         muteUntil: 0,
@@ -1555,6 +1619,7 @@
       unreadDmIdsByPeer = {};
       activeDeleteMsgId = null;
       clearTimeout(deleteMenuHideTimer);
+      clearTimeout(longPressTimer);
       cmdHistory = [];
       cmdIndex = -1;
       clearInterval(onlineInterval);
@@ -1602,20 +1667,21 @@
       if (!u) return;
 
       xpWrap.classList.remove("hidden");
-      const level = getLevelFromXp(u.xp || 0);
-      const progress = (u.xp || 0) % 100;
+      const prog = getLevelProgressFromXp(u.xp || 0);
+      const pct = prog.neededForNext > 0 ? Math.min(100, Math.round((prog.currentInLevel / prog.neededForNext) * 100)) : 0;
+      const activeRank = getActiveUserRank(u);
 
       let badge = "";
       if (u.role === "creator") badge = ` <span class="role-creator">(Создатель)</span>`;
       else if (u.role === "admin") badge = ` <span class="role-admin">(Админ)</span>`;
 
-      titleEl.innerHTML = `${escapeHtml(u.nick)}${badge} (lvl.${level})`;
+      titleEl.innerHTML = `${escapeHtml(u.nick)}${badge} <span class="user-rang-tag">[${escapeHtml(activeRank)}]</span> (lvl.${prog.level})`;
 
       if (animateLevelUp) {
         xpFill.classList.add("flash");
         setTimeout(() => xpFill.classList.remove("flash"), 500);
       }
-      xpFill.style.width = (progress > 0 ? progress : 15) + "%";
+      xpFill.style.width = (pct > 0 ? pct : 12) + "%";
     }
 
     async function addXP(amount) {
@@ -1623,10 +1689,10 @@
       const u = cloudUsers[currentUser.key];
       if (!u) return;
 
-      const oldXp = u.xp || 0;
+      const oldXp = Number(u.xp || 0);
       const newXp = oldXp + amount;
-      const oldLvl = getLevelFromXp(oldXp);
-      const newLvl = getLevelFromXp(newXp);
+      const oldLvl = getLevelProgressFromXp(oldXp).level;
+      const newLvl = getLevelProgressFromXp(newXp).level;
 
       try {
         await db.ref("users/" + currentUser.key + "/xp").set(newXp);
@@ -1653,7 +1719,7 @@
       const input = document.getElementById("chat-input");
       if (!input || input.disabled) return;
       if (activeDmPeerKey && activeDmPeerNick) {
-        input.placeholder = `Личка с ${activeDmPeerNick}...`;
+        input.placeholder = `Личка с ${activeDmPeerNick}... (!рулетка тоже работает)`;
       } else {
         input.placeholder = "Написать сообщение...";
       }
@@ -1732,7 +1798,7 @@
     function getFinalWheelAngle(optionsCount, winnerIndex) {
       const sliceAngle = (Math.PI * 2) / optionsCount;
       const targetSectorCenter = winnerIndex * sliceAngle + sliceAngle / 2;
-      const extraSpins = 5 * Math.PI * 2;
+      const extraSpins = 9 * Math.PI * 2;
       return extraSpins - Math.PI / 2 - targetSectorCenter;
     }
 
@@ -1751,13 +1817,13 @@
       spunRouletteIds.add(msg.id);
       resultEl.textContent = "Крутится...";
 
-      const duration = 2600;
+      const duration = 5000;
       const startTime = performance.now();
 
       function step(now) {
         const elapsed = now - startTime;
         const t = Math.min(elapsed / duration, 1);
-        const eased = 1 - Math.pow(1 - t, 3);
+        const eased = 1 - Math.pow(1 - t, 4);
         const currentAngle = finalAngle * eased;
 
         drawRouletteWheel(canvas, options, currentAngle, t === 1 ? winnerIndex : null);
@@ -1781,29 +1847,20 @@
       if (checkMuteAndBanState()) return;
 
       let role = "user";
+      let rankTitle = "";
       if (!currentUser.isGuest) {
         const u = cloudUsers[currentUser.key];
-        if (u) role = u.role;
+        if (u) {
+          role = u.role;
+          rankTitle = getActiveUserRank(u);
+        }
       }
 
       input.value = "";
       input.focus();
 
       try {
-        if (activeDmPeerKey) {
-          const roomKey = getDmRoomKey(currentUser.key, activeDmPeerKey);
-          const seenMap = {};
-          seenMap[currentUser.key] = true;
-          await db.ref("dms/" + roomKey).push({
-            fromKey: currentUser.key,
-            toKey: activeDmPeerKey,
-            nick: currentUser.nick,
-            role: role,
-            text: text,
-            ts: Date.now(),
-            seenBy: seenMap
-          });
-        } else if (/^!рулетка(?:\s|$)/i.test(text)) {
+        if (/^!рулетка(?:\s|$)/i.test(text)) {
           const options = parseRouletteOptions(text);
           if (options.length < 2) {
             alert("Нужно минимум 2 варианта. Пример: !рулетка чай кофе сок");
@@ -1814,21 +1871,54 @@
             return;
           }
           const winnerIndex = pickRandomIndex(options.length);
-          await db.ref("messages").push({
+          const payload = {
             type: "roulette",
             nick: currentUser.nick,
             role: role,
+            rank: rankTitle,
             options: options,
             winnerIndex: winnerIndex,
             winner: options[winnerIndex],
             ts: Date.now()
+          };
+
+          if (activeDmPeerKey) {
+            const roomKey = getDmRoomKey(currentUser.key, activeDmPeerKey);
+            const seenMap = {};
+            seenMap[currentUser.key] = true;
+            await db.ref("dms/" + roomKey).push({
+              ...payload,
+              fromKey: currentUser.key,
+              toKey: activeDmPeerKey,
+              seenBy: seenMap
+            });
+          } else {
+            await db.ref("messages").push(payload);
+            await addXP(1);
+          }
+          return;
+        }
+
+        if (activeDmPeerKey) {
+          const roomKey = getDmRoomKey(currentUser.key, activeDmPeerKey);
+          const seenMap = {};
+          seenMap[currentUser.key] = true;
+          await db.ref("dms/" + roomKey).push({
+            fromKey: currentUser.key,
+            toKey: activeDmPeerKey,
+            nick: currentUser.nick,
+            role: role,
+            rank: rankTitle,
+            text: text,
+            ts: Date.now(),
+            seenBy: seenMap
           });
-          await addXP(1);
         } else {
           await db.ref("messages").push({
             type: "user",
             nick: currentUser.nick,
             role: role,
+            rank: rankTitle,
             text: text,
             ts: Date.now()
           });
@@ -1839,6 +1929,7 @@
       }
     }
 
+    // ================= УДАЛЕНИЕ СООБЩЕНИЙ ПО ЗАДЕРЖКЕ (1 СЕК) =================
     function canDeleteMessage(msg, isDm = false) {
       if (!currentUser || !msg || msg.type === "system") return false;
       const role = getCurrentRole();
@@ -1864,17 +1955,53 @@
       }
     }
 
-    function triggerMessageDoubleAction(msg, isDm = false) {
-      if (!canDeleteMessage(msg, isDm)) return;
-      activeDeleteMsgId = (activeDeleteMsgId === msg.id) ? null : msg.id;
-      clearTimeout(deleteMenuHideTimer);
-      if (activeDeleteMsgId) {
+    function cancelLongPress() {
+      clearTimeout(longPressTimer);
+      longPressTimer = null;
+      longPressTargetId = null;
+    }
+
+    function startLongPress(msg, element) {
+      cancelLongPress();
+      if (!canDeleteMessage(msg, Boolean(activeDmPeerKey))) return;
+
+      longPressTargetId = msg.id;
+      element.classList.add("hold-ready");
+
+      longPressTimer = setTimeout(() => {
+        element.classList.remove("hold-ready");
+        if (longPressTargetId !== msg.id) return;
+        activeDeleteMsgId = msg.id;
+        clearTimeout(deleteMenuHideTimer);
         deleteMenuHideTimer = setTimeout(() => {
           activeDeleteMsgId = null;
           renderMessages();
-        }, 4000);
-      }
-      renderMessages();
+        }, 5000);
+        renderMessages();
+      }, 1000);
+    }
+
+    function attachDeleteHoldHandlers(el, msg) {
+      el.addEventListener("pointerdown", (e) => {
+        if (e.target.closest(".btn-delete-msg")) return;
+        startLongPress(msg, el);
+      });
+
+      el.addEventListener("pointerup", (e) => {
+        if (e.target.closest(".btn-delete-msg")) return;
+        el.classList.remove("hold-ready");
+        cancelLongPress();
+      });
+
+      el.addEventListener("pointerleave", () => {
+        el.classList.remove("hold-ready");
+        cancelLongPress();
+      });
+
+      el.addEventListener("pointercancel", () => {
+        el.classList.remove("hold-ready");
+        cancelLongPress();
+      });
     }
 
     function appendSystemLine(area, text) {
@@ -1882,6 +2009,16 @@
       div.className = "msg-system";
       div.textContent = text;
       area.appendChild(div);
+    }
+
+    function formatAuthorBadge(m) {
+      let badge = "";
+      if (m.role === "creator") badge = ` <span class="role-creator">(Создатель)</span>`;
+      else if (m.role === "admin") badge = ` <span class="role-admin">(Админ)</span>`;
+      if (m.rank) {
+        badge += ` <span class="user-rang-tag">[${escapeHtml(m.rank)}]</span>`;
+      }
+      return `${escapeHtml(m.nick)}${badge}:`;
     }
 
     function renderMessages() {
@@ -1899,27 +2036,47 @@
         const dmList = getDmMessagesForPeer(activeDmPeerKey);
 
         dmList.forEach(m => {
+          if (m.type === "roulette") {
+            const card = document.createElement("div");
+            card.className = "roulette-card";
+            attachDeleteHoldHandlers(card, m);
+
+            const header = document.createElement("div");
+            header.className = "roulette-header";
+            header.innerHTML = `Рулетка от ${formatAuthorBadge(m).replace(/:$/, "")}`;
+
+            const canvas = document.createElement("canvas");
+            canvas.className = "roulette-canvas";
+            canvas.width = 220;
+            canvas.height = 220;
+
+            const resultEl = document.createElement("div");
+            resultEl.className = "roulette-result";
+
+            card.appendChild(header);
+            card.appendChild(canvas);
+            card.appendChild(resultEl);
+
+            if (activeDeleteMsgId === m.id && canDeleteMessage(m, true)) {
+              const delBtn = document.createElement("button");
+              delBtn.type = "button";
+              delBtn.className = "btn-delete-msg";
+              delBtn.textContent = "удалить";
+              delBtn.onclick = (e) => {
+                e.stopPropagation();
+                deleteMessageById(m.id, m.roomKey);
+              };
+              card.appendChild(delBtn);
+            }
+
+            area.appendChild(card);
+            animateRouletteCard(m, canvas, resultEl);
+            return;
+          }
+
           const row = document.createElement("div");
           row.className = "msg-row";
-
-          let lastTapTime = 0;
-          row.addEventListener("dblclick", (e) => {
-            if (e.target.closest(".btn-delete-msg")) return;
-            e.preventDefault();
-            triggerMessageDoubleAction(m, true);
-          });
-
-          row.addEventListener("pointerup", (e) => {
-            if (e.pointerType !== "touch" || e.target.closest(".btn-delete-msg")) return;
-            const nowTap = Date.now();
-            if (nowTap - lastTapTime < 350) {
-              e.preventDefault();
-              lastTapTime = 0;
-              triggerMessageDoubleAction(m, true);
-            } else {
-              lastTapTime = nowTap;
-            }
-          });
+          attachDeleteHoldHandlers(row, m);
 
           const isUnreadForMe = Boolean(
             currentUser &&
@@ -1934,13 +2091,9 @@
             row.appendChild(dot);
           }
 
-          let badge = "";
-          if (m.role === "creator") badge = ` <span class="role-creator">(Создатель)</span>`;
-          else if (m.role === "admin") badge = ` <span class="role-admin">(Админ)</span>`;
-
           const author = document.createElement("span");
           author.className = "msg-author";
-          author.innerHTML = `${escapeHtml(m.nick)}${badge}:`;
+          author.innerHTML = formatAuthorBadge(m);
 
           const body = document.createElement("span");
           body.className = "msg-text";
@@ -1969,36 +2122,18 @@
 
         cloudMessages.forEach(m => {
           if (m.type === "system") {
-            appendSystemLine(area, m.text);
+            // Системные уведомления пропадают спустя 30 секунд
+            if (now - m.ts < SYSTEM_MSG_TTL_MS) {
+              appendSystemLine(area, m.text);
+            }
           } else if (m.type === "roulette") {
             const card = document.createElement("div");
             card.className = "roulette-card";
-
-            let lastTapTime = 0;
-            card.addEventListener("dblclick", (e) => {
-              if (e.target.closest(".btn-delete-msg")) return;
-              e.preventDefault();
-              triggerMessageDoubleAction(m, false);
-            });
-
-            card.addEventListener("pointerup", (e) => {
-              if (e.pointerType !== "touch" || e.target.closest(".btn-delete-msg")) return;
-              const nowTap = Date.now();
-              if (nowTap - lastTapTime < 350) {
-                e.preventDefault();
-                lastTapTime = 0;
-                triggerMessageDoubleAction(m, false);
-              } else {
-                lastTapTime = nowTap;
-              }
-            });
+            attachDeleteHoldHandlers(card, m);
 
             const header = document.createElement("div");
             header.className = "roulette-header";
-            let badge = "";
-            if (m.role === "creator") badge = ` <span class="role-creator">(Создатель)</span>`;
-            else if (m.role === "admin") badge = ` <span class="role-admin">(Админ)</span>`;
-            header.innerHTML = `Рулетка от ${escapeHtml(m.nick)}${badge}`;
+            header.innerHTML = `Рулетка от ${formatAuthorBadge(m).replace(/:$/, "")}`;
 
             const canvas = document.createElement("canvas");
             canvas.className = "roulette-canvas";
@@ -2029,25 +2164,7 @@
           } else {
             const row = document.createElement("div");
             row.className = "msg-row";
-
-            let lastTapTime = 0;
-            row.addEventListener("dblclick", (e) => {
-              if (e.target.closest(".btn-delete-msg")) return;
-              e.preventDefault();
-              triggerMessageDoubleAction(m, false);
-            });
-
-            row.addEventListener("pointerup", (e) => {
-              if (e.pointerType !== "touch" || e.target.closest(".btn-delete-msg")) return;
-              const nowTap = Date.now();
-              if (nowTap - lastTapTime < 350) {
-                e.preventDefault();
-                lastTapTime = 0;
-                triggerMessageDoubleAction(m, false);
-              } else {
-                lastTapTime = nowTap;
-              }
-            });
+            attachDeleteHoldHandlers(row, m);
 
             if (now - m.ts < 5000) {
               const dot = document.createElement("span");
@@ -2055,13 +2172,9 @@
               row.appendChild(dot);
             }
 
-            let badge = "";
-            if (m.role === "creator") badge = ` <span class="role-creator">(Создатель)</span>`;
-            else if (m.role === "admin") badge = ` <span class="role-admin">(Админ)</span>`;
-
             const author = document.createElement("span");
             author.className = "msg-author";
-            author.innerHTML = `${escapeHtml(m.nick)}${badge}:`;
+            author.innerHTML = formatAuthorBadge(m);
 
             const body = document.createElement("span");
             body.className = "msg-text";
@@ -2143,7 +2256,7 @@
 
       const out = document.getElementById("console-output");
       if (!out.innerHTML) {
-        printConsole("WorldChat OS [Version 2.0 - Cloud]\nВведите /help для просмотра доступных команд.\n");
+        printConsole("WorldChat OS [Version 2.1 - Cloud]\nВведите /help для просмотра доступных команд.\n");
       }
     }
 
@@ -2217,8 +2330,10 @@
         let helpText = "Доступные команды:\n";
         helpText += "  /help — список доступных команд\n";
         helpText += "  /top — топ игроков по уровням\n";
+        helpText += "  /rangs — список открытых званий и всех званий по уровням\n";
+        helpText += "  /setrang [название] — сменить активное звание\n";
         helpText += "  /profile [ник] — профиль пользователя (имя, уровень, звание)\n";
-        helpText += "  В чате: !рулетка [вар1] [вар2] ... — колесо судьбы\n";
+        helpText += "  В чате/личке: !рулетка [вар1] [вар2] ... — колесо судьбы\n";
         if (role !== "guest") {
           helpText += "  /redpin [старый_пин] [новый_пин] — сменить ПИН-код\n";
           helpText += "  /delack [пин] — удалить свой аккаунт навсегда\n";
@@ -2242,17 +2357,75 @@
         return;
       }
 
+      if (cmd === "/rangs") {
+        if (role === "guest") {
+          printConsole("Гостям звания недоступны. Зарегистрируйтесь, чтобы качать уровни.");
+          return;
+        }
+        const u = cloudUsers[currentUser.key];
+        const prog = getLevelProgressFromXp(u ? u.xp : 0);
+        const activeRank = getActiveUserRank(u);
+
+        let outText = `Текущий уровень: ${prog.level} (${prog.currentInLevel}/${prog.neededForNext} до след. ур.) | Активное звание: ${activeRank}\n`;
+        outText += "Звания по уровням:\n";
+        LEVEL_RANKS.forEach(item => {
+          const unlocked = prog.level >= item.level;
+          const mark = unlocked ? "[ОТКРЫТО]" : `[нужен ${item.level} ур.]`;
+          outText += `  ${item.level} ур. — ${item.title} ${mark}\n`;
+        });
+        outText += "Сменить звание: /setrang [название]";
+        printConsole(outText.trimEnd());
+        return;
+      }
+
+      if (cmd === "/setrang") {
+        if (role === "guest") {
+          printConsole("Ошибка: гостям нельзя менять звание.", true);
+          return;
+        }
+        const targetRankRaw = parts.slice(1).join(" ").trim();
+        if (!targetRankRaw) {
+          printConsole("Использование: /setrang [название звания]. Посмотреть список: /rangs", true);
+          return;
+        }
+
+        const matchedRankObj = LEVEL_RANKS.find(
+          r => r.title.toLowerCase() === targetRankRaw.toLowerCase()
+        );
+        if (!matchedRankObj) {
+          printConsole(`Ошибка: звание "${targetRankRaw}" не найдено. Введите /rangs для списка.`, true);
+          return;
+        }
+
+        const u = cloudUsers[currentUser.key];
+        const prog = getLevelProgressFromXp(u ? u.xp : 0);
+        if (prog.level < matchedRankObj.level) {
+          printConsole(`Ошибка: звание "${matchedRankObj.title}" открывается с ${matchedRankObj.level} уровня (у вас ${prog.level}).`, true);
+          return;
+        }
+
+        await db.ref("users/" + currentUser.key + "/activeRank").set(matchedRankObj.title);
+        if (cloudUsers[currentUser.key]) {
+          cloudUsers[currentUser.key].activeRank = matchedRankObj.title;
+        }
+        updateHeaderUI(false);
+        printConsole(`Успешно: активное звание изменено на "${matchedRankObj.title}".`);
+        return;
+      }
+
       if (cmd === "/top") {
         const players = Object.entries(cloudUsers || {})
           .filter(([, u]) => u && u.nick)
           .map(([, u]) => {
             const xp = Number(u.xp || 0);
-            const level = getLevelFromXp(xp);
+            const prog = getLevelProgressFromXp(xp);
             return {
               nick: u.nick,
               xp: xp,
-              level: level,
-              title: getTitleByLevel(level)
+              level: prog.level,
+              currentInLevel: prog.currentInLevel,
+              neededForNext: prog.neededForNext,
+              title: getActiveUserRank(u)
             };
           })
           .sort((a, b) => {
@@ -2268,7 +2441,7 @@
 
         let topText = "=== ТОП ПО УРОВНЯМ ===\n";
         players.forEach((p, idx) => {
-          topText += `#${idx + 1} ${p.nick} — lvl.${p.level} (${p.xp} xp) [${p.title}]\n`;
+          topText += `#${idx + 1} ${p.nick} — lvl.${p.level} (${p.currentInLevel}/${p.neededForNext} | всего ${p.xp} xp) [${p.title}]\n`;
         });
         printConsole(topText.trimEnd());
         return;
@@ -2286,10 +2459,10 @@
           return;
         }
         const u = cloudUsers[key];
-        const lvl = getLevelFromXp(u.xp || 0);
-        const pts = (u.xp || 0) % 100;
-        const rankName = u.role === "creator" ? "Создатель" : (u.role === "admin" ? "Админ" : getTitleByLevel(lvl));
-        printConsole(`Имя: ${u.nick}\nУровень: ${lvl} (${pts}/100 баллов)\nЗвание: ${rankName}\nСтатус: ${u.banned ? "ЗАБАНЕН" : "Активен"}`);
+        const prog = getLevelProgressFromXp(u.xp || 0);
+        const rankName = getActiveUserRank(u);
+        const roleLabel = u.role === "creator" ? "Создатель" : (u.role === "admin" ? "Админ" : "Игрок");
+        printConsole(`Имя: ${u.nick}\nРоль: ${roleLabel}\nЗвание: ${rankName}\nУровень: ${prog.level} (${prog.currentInLevel}/${prog.neededForNext} баллов до след. ур., всего ${u.xp || 0} xp)\nСтатус: ${u.banned ? "ЗАБАНЕН" : "Активен"}`);
         return;
       }
 
