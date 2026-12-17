@@ -324,6 +324,43 @@
       color: #000000;
     }
 
+    .meme-card {
+      align-self: flex-start;
+      border: 3px solid #000000;
+      background: #fafafa;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-width: min(320px, 100%);
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    .meme-card-header {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 14px;
+    }
+
+    .meme-img {
+      display: block;
+      max-width: 100%;
+      max-height: 240px;
+      width: auto;
+      height: auto;
+      border: 2px solid #000000;
+      background: #ffffff;
+    }
+
+    .meme-caption {
+      font-size: 13px;
+      color: #333333;
+    }
+
     /* Карточка рулетки в чате и личке */
     .roulette-card {
       align-self: flex-start;
@@ -925,7 +962,7 @@
       "#ff9f1c", "#4cc9f0"
     ];
 
-        const MEME_PRESETS = [
+    const MEME_PRESETS = [
       { name: "Amogus", src: "Amogus.jpeg" },
       { name: "Coteyka", src: "Coteyka.jpg" },
       { name: "CS", src: "CS.jpg" },
@@ -937,7 +974,6 @@
       { name: "Moti1", src: "Moti1.jpg" },
       { name: "Moti2", src: "Moti2.jpg" }
     ];
-
 
     function getXpCostForLevel(lvl) {
       if (lvl <= 5) return 30;
@@ -1126,11 +1162,28 @@
       return `${dd}/${mm}/${yyyy}`;
     }
 
-    // ================= ПОДСКАЗКА ДЛЯ МЕМОВ (!meme) =================
+    // ================= ПОДСКАЗКА И ОТПРАВКА МЕМОВ (!meme) =================
     function getMemeQueryFromInput(val) {
       const match = /^!meme(?:\s+(.*))?$/i.exec(val || "");
       if (!match) return null;
       return (match[1] || "").trim().toLowerCase();
+    }
+
+    function normalizeMemeKey(str) {
+      return String(str || "")
+        .trim()
+        .toLowerCase()
+        .replace(/\.(jpg|jpeg|png|webp|gif)$/i, "");
+    }
+
+    function findMemePreset(queryRaw) {
+      const q = normalizeMemeKey(queryRaw);
+      if (!q) return null;
+      return (
+        MEME_PRESETS.find(m => normalizeMemeKey(m.name) === q || normalizeMemeKey(m.src) === q) ||
+        MEME_PRESETS.find(m => normalizeMemeKey(m.name).includes(q) || normalizeMemeKey(m.src).includes(q)) ||
+        null
+      );
     }
 
     function hideMemeSuggestions() {
@@ -1151,8 +1204,12 @@
         return;
       }
 
+      const qNorm = normalizeMemeKey(query);
       const filtered = MEME_PRESETS.filter(m =>
-        m.title.toLowerCase().includes(query) || m.text.toLowerCase().includes(query)
+        !qNorm ||
+        m.name.toLowerCase().includes(query) ||
+        m.src.toLowerCase().includes(query) ||
+        normalizeMemeKey(m.name).includes(qNorm)
       );
 
       box.innerHTML = "";
@@ -1168,16 +1225,61 @@
       filtered.forEach(item => {
         const row = document.createElement("div");
         row.className = "meme-suggest-item";
-        row.innerHTML = `<span class="meme-badge">картинка</span><span class="meme-suggest-title">${escapeHtml(item.title)}</span>`;
-        row.onclick = () => {
-          input.value = item.text;
+        row.innerHTML = `<span class="meme-badge">картинка</span><span class="meme-suggest-title">${escapeHtml(item.name)} (${escapeHtml(item.src)})</span>`;
+        row.onclick = async () => {
+          input.value = "";
           hideMemeSuggestions();
-          sendMessage();
+          input.focus();
+          await sendMemePreset(item);
         };
         box.appendChild(row);
       });
 
       box.classList.remove("hidden");
+    }
+
+    async function sendMemePreset(preset) {
+      if (!currentUser || !preset) return;
+      if (checkMuteAndBanState()) return;
+
+      let role = "user";
+      let rankTitle = "";
+      if (!currentUser.isGuest) {
+        const u = cloudUsers[currentUser.key];
+        if (u) {
+          role = u.role;
+          rankTitle = getActiveUserRank(u);
+        }
+      }
+
+      const payload = {
+        type: "meme",
+        nick: currentUser.nick,
+        role: role,
+        rank: rankTitle,
+        memeName: preset.name,
+        memeSrc: preset.src,
+        ts: Date.now()
+      };
+
+      try {
+        if (activeDmPeerKey) {
+          const roomKey = getDmRoomKey(currentUser.key, activeDmPeerKey);
+          const seenMap = {};
+          seenMap[currentUser.key] = true;
+          await db.ref("dms/" + roomKey).push({
+            ...payload,
+            fromKey: currentUser.key,
+            toKey: activeDmPeerKey,
+            seenBy: seenMap
+          });
+        } else {
+          await db.ref("messages").push(payload);
+          await addXP(1);
+        }
+      } catch (e) {
+        alert("Не удалось отправить мем в базу. Проверьте правила Firebase.");
+      }
     }
 
     // ================= ШТОРКА, ОНЛАЙН И ЛИЧНЫЕ ЧАТЫ =================
@@ -1844,7 +1946,7 @@
       const input = document.getElementById("chat-input");
       if (!input || input.disabled) return;
       if (activeDmPeerKey && activeDmPeerNick) {
-        input.placeholder = `Личка с ${activeDmPeerNick}... (!рулетка тоже работает)`;
+        input.placeholder = `Личка с ${activeDmPeerNick}... (!рулетка, !meme)`;
       } else {
         input.placeholder = "Написать сообщение...";
       }
@@ -1985,6 +2087,19 @@
       input.focus();
 
       try {
+        const memeMatch = /^!meme(?:\s+(.*))?$/i.exec(text);
+        if (memeMatch) {
+          const query = (memeMatch[1] || "").trim();
+          const preset = findMemePreset(query);
+          if (!preset) {
+            const listNames = MEME_PRESETS.map(m => m.name).join(", ");
+            alert(`Мем "${query}" не найден. Доступны: ${listNames}`);
+            return;
+          }
+          await sendMemePreset(preset);
+          return;
+        }
+
         if (/^!рулетка(?:\s|$)/i.test(text)) {
           const options = parseRouletteOptions(text);
           if (options.length < 2) {
@@ -2146,6 +2261,69 @@
       return `${escapeHtml(m.nick)}${badge}:`;
     }
 
+    function buildMemeCard(m, isDm, now) {
+      const card = document.createElement("div");
+      card.className = "meme-card";
+      attachDeleteHoldHandlers(card, m);
+
+      const header = document.createElement("div");
+      header.className = "meme-card-header";
+
+      const isUnreadForMe = Boolean(
+        isDm &&
+        currentUser &&
+        m.fromKey &&
+        m.fromKey !== currentUser.key &&
+        (!m.seenBy || !m.seenBy[currentUser.key])
+      );
+      const isRecentPublic = Boolean(!isDm && (now - m.ts < 5000));
+
+      if (isUnreadForMe || isRecentPublic) {
+        const dot = document.createElement("span");
+        dot.className = "new-dot";
+        header.appendChild(dot);
+      }
+
+      const authorSpan = document.createElement("span");
+      authorSpan.className = "msg-author";
+      authorSpan.innerHTML = formatAuthorBadge(m);
+      header.appendChild(authorSpan);
+
+      const titleSpan = document.createElement("span");
+      titleSpan.className = "meme-caption";
+      titleSpan.textContent = m.memeName ? `[${m.memeName}]` : "[мем]";
+      header.appendChild(titleSpan);
+
+      card.appendChild(header);
+
+      const img = document.createElement("img");
+      img.className = "meme-img";
+      img.src = m.memeSrc || "";
+      img.alt = m.memeName || "мем";
+      img.loading = "lazy";
+      img.onerror = () => {
+        img.replaceWith(Object.assign(document.createElement("div"), {
+          className: "meme-caption",
+          textContent: `Не удалось загрузить файл "${m.memeSrc || ""}" из корня репозитория.`
+        }));
+      };
+      card.appendChild(img);
+
+      if (activeDeleteMsgId === m.id && canDeleteMessage(m, isDm)) {
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn-delete-msg";
+        delBtn.textContent = "удалить";
+        delBtn.onclick = (e) => {
+          e.stopPropagation();
+          deleteMessageById(m.id, isDm ? m.roomKey : null);
+        };
+        card.appendChild(delBtn);
+      }
+
+      return card;
+    }
+
     function renderMessages() {
       const area = document.getElementById("messages-area");
       if (!area) return;
@@ -2161,6 +2339,11 @@
         const dmList = getDmMessagesForPeer(activeDmPeerKey);
 
         dmList.forEach(m => {
+          if (m.type === "meme") {
+            area.appendChild(buildMemeCard(m, true, now));
+            return;
+          }
+
           if (m.type === "roulette") {
             const card = document.createElement("div");
             card.className = "roulette-card";
@@ -2250,6 +2433,8 @@
             if (now - m.ts < SYSTEM_MSG_TTL_MS) {
               appendSystemLine(area, m.text);
             }
+          } else if (m.type === "meme") {
+            area.appendChild(buildMemeCard(m, false, now));
           } else if (m.type === "roulette") {
             const card = document.createElement("div");
             card.className = "roulette-card";
@@ -2461,7 +2646,7 @@
         helpText += "  /setrang [название] — сменить активное звание\n";
         helpText += "  /profile [ник] — профиль пользователя (имя, уровень, звание)\n";
         helpText += "  В чате/личке: !рулетка [вар1] [вар2] ... — колесо судьбы\n";
-        helpText += "  В чате/личке: !meme [текст] — подсказка мемов\n";
+        helpText += "  В чате/личке: !meme [название] — отправить картинку мема\n";
         if (role !== "guest") {
           helpText += "  /redpin [старый_пин] [новый_пин] — сменить ПИН-код\n";
           helpText += "  /delack [пин] — удалить свой аккаунт навсегда\n";
