@@ -10,6 +10,17 @@
       box-sizing: border-box;
       margin: 0;
       padding: 0;
+      button,
+a,
+.btn-box,
+.drawer-handle,
+.dm-user-btn,
+.drawer-link-btn {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
     }
 
     html, body {
@@ -2694,7 +2705,13 @@
 
     function escapeHtml(str) {
       return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    }
+        }
+
+    document.addEventListener("contextmenu", (e) => {
+      if (e.target.closest("button, a, .btn-box, .drawer-handle, .dm-user-btn, .drawer-link-btn")) {
+        e.preventDefault();
+      }
+    });
   </script>
 </body>
 </html>
