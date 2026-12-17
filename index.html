@@ -10,17 +10,6 @@
       box-sizing: border-box;
       margin: 0;
       padding: 0;
-      button,
-a,
-.btn-box,
-.drawer-handle,
-.dm-user-btn,
-.drawer-link-btn {
-  -webkit-touch-callout: none;
-  -webkit-user-select: none;
-  user-select: none;
-}
-
     }
 
     html, body {
@@ -31,6 +20,17 @@ a,
       width: 100%;
       max-width: 100%;
       overflow-x: hidden;
+    }
+
+    button,
+    a,
+    .btn-box,
+    .drawer-handle,
+    .dm-user-btn,
+    .drawer-link-btn {
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
     }
 
     .hidden {
@@ -586,6 +586,52 @@ a,
       color: #ffffff;
     }
 
+    /* Подсказка для мемов по !meme */
+    .meme-suggest-box {
+      position: sticky;
+      bottom: 54px;
+      z-index: 9;
+      width: 100%;
+      background: #ffffff;
+      border-top: 3px solid #000000;
+      border-bottom: 2px solid #000000;
+      max-height: 210px;
+      overflow-y: auto;
+    }
+
+    .meme-suggest-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      border-bottom: 2px solid #000000;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .meme-suggest-item:last-child {
+      border-bottom: none;
+    }
+
+    .meme-suggest-item:hover {
+      background: #f0f8ff;
+    }
+
+    .meme-badge {
+      border: 2px solid #000000;
+      padding: 2px 6px;
+      font-size: 12px;
+      font-weight: bold;
+      background: #ffffff;
+      flex-shrink: 0;
+    }
+
+    .meme-suggest-title {
+      font-size: 15px;
+      font-weight: 500;
+      color: #000000;
+    }
+
     /* Нижняя строка ввода и кнопка "Отправить" */
     .chat-input-bar {
       display: flex;
@@ -798,8 +844,10 @@ a,
         </button>
       </div>
 
+      <div id="meme-suggest-box" class="meme-suggest-box hidden"></div>
+
       <div class="chat-input-bar">
-        <input type="text" id="chat-input" placeholder="Написать сообщение..." maxlength="300" onkeydown="if(event.key==='Enter') sendMessage()">
+        <input type="text" id="chat-input" placeholder="Написать сообщение..." maxlength="300" oninput="updateMemeSuggestions()" onkeydown="if(event.key==='Enter') sendMessage()">
         <button type="button" id="chat-send-btn" onclick="sendMessage()">Отправить</button>
       </div>
     </div>
@@ -857,7 +905,6 @@ a,
     const ONLINE_TTL_MS = 45 * 1000;
     const CREATOR_NICK = "VL";
 
-    // Знаковые звания за уровни
     const LEVEL_RANKS = [
       { level: 1, title: "Новичок" },
       { level: 10, title: "Глупыш" },
@@ -878,9 +925,15 @@ a,
       "#ff9f1c", "#4cc9f0"
     ];
 
-    // Плавная шкала стоимости перехода на следующий уровень (от текущего lvl к lvl + 1):
-    // 1–5 ур. (30 очков), 6–10 ур. (40 очков), 11–20 ур. (50 очков), 21–30 ур. (60 очков),
-    // 31–60 ур. (70 очков), 61–80 ур. (80 очков), 81–90 ур. (90 очков), 91–100+ ур. (100 очков)
+    const MEME_PRESETS = [
+      { id: "no_way", title: "No way / Нифига себе", text: "[МЕМ] No way! 😱" },
+      { id: "bro_what", title: "Bro what / Чё за дела", text: "[МЕМ] Bro what... 💀" },
+      { id: "fine", title: "This is fine / Всё нормально", text: "[МЕМ] Это нормально (нет) 🔥" },
+      { id: "skill_issue", title: "Skill issue / Проблема скилла", text: "[МЕМ] Skill issue 😎" },
+      { id: "bruh", title: "Bruh / Брух момент", text: "[МЕМ] BRUH 🗿" },
+      { id: "cinema", title: "Absolute cinema / Чистое кино", text: "[МЕМ] Absolute cinema 🎬" }
+    ];
+
     function getXpCostForLevel(lvl) {
       if (lvl <= 5) return 30;
       if (lvl <= 10) return 40;
@@ -1066,6 +1119,60 @@ a,
       const mm = String(now.getMonth() + 1).padStart(2, "0");
       const yyyy = now.getFullYear();
       return `${dd}/${mm}/${yyyy}`;
+    }
+
+    // ================= ПОДСКАЗКА ДЛЯ МЕМОВ (!meme) =================
+    function getMemeQueryFromInput(val) {
+      const match = /^!meme(?:\s+(.*))?$/i.exec(val || "");
+      if (!match) return null;
+      return (match[1] || "").trim().toLowerCase();
+    }
+
+    function hideMemeSuggestions() {
+      const box = document.getElementById("meme-suggest-box");
+      if (!box) return;
+      box.classList.add("hidden");
+      box.innerHTML = "";
+    }
+
+    function updateMemeSuggestions() {
+      const box = document.getElementById("meme-suggest-box");
+      const input = document.getElementById("chat-input");
+      if (!box || !input) return;
+
+      const query = getMemeQueryFromInput(input.value);
+      if (query === null) {
+        hideMemeSuggestions();
+        return;
+      }
+
+      const filtered = MEME_PRESETS.filter(m =>
+        m.title.toLowerCase().includes(query) || m.text.toLowerCase().includes(query)
+      );
+
+      box.innerHTML = "";
+      if (filtered.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "meme-suggest-item";
+        empty.innerHTML = `<span class="meme-badge">мем</span><span class="meme-suggest-title">Ничего не найдено по "${escapeHtml(query)}"</span>`;
+        box.appendChild(empty);
+        box.classList.remove("hidden");
+        return;
+      }
+
+      filtered.forEach(item => {
+        const row = document.createElement("div");
+        row.className = "meme-suggest-item";
+        row.innerHTML = `<span class="meme-badge">картинка</span><span class="meme-suggest-title">${escapeHtml(item.title)}</span>`;
+        row.onclick = () => {
+          input.value = item.text;
+          hideMemeSuggestions();
+          sendMessage();
+        };
+        box.appendChild(row);
+      });
+
+      box.classList.remove("hidden");
     }
 
     // ================= ШТОРКА, ОНЛАЙН И ЛИЧНЫЕ ЧАТЫ =================
@@ -1576,6 +1683,7 @@ a,
       activeDmPeerKey = null;
       activeDmPeerNick = null;
       activeDeleteMsgId = null;
+      hideMemeSuggestions();
 
       updateClock();
       await pingPresence();
@@ -1629,6 +1737,7 @@ a,
       activeDmPeerNick = null;
       unreadDmIdsByPeer = {};
       activeDeleteMsgId = null;
+      hideMemeSuggestions();
       clearTimeout(deleteMenuHideTimer);
       clearTimeout(longPressTimer);
       cmdHistory = [];
@@ -1796,7 +1905,6 @@ a,
         ctx.restore();
       });
 
-      // Указатель сверху (12 часов)
       ctx.beginPath();
       ctx.moveTo(cx, 12);
       ctx.lineTo(cx - 9, 0);
@@ -1868,6 +1976,7 @@ a,
       }
 
       input.value = "";
+      hideMemeSuggestions();
       input.focus();
 
       try {
@@ -2133,7 +2242,6 @@ a,
 
         cloudMessages.forEach(m => {
           if (m.type === "system") {
-            // Системные уведомления пропадают спустя 30 секунд
             if (now - m.ts < SYSTEM_MSG_TTL_MS) {
               appendSystemLine(area, m.text);
             }
@@ -2233,6 +2341,7 @@ a,
           input.disabled = true;
           btn.disabled = true;
           input.placeholder = `Вы в муте (осталось ${sec} сек.)`;
+          hideMemeSuggestions();
           return true;
         }
       } else {
@@ -2247,6 +2356,7 @@ a,
           input.disabled = true;
           btn.disabled = true;
           input.placeholder = `Вы в муте (осталось ${sec} сек.)`;
+          hideMemeSuggestions();
           return true;
         }
       }
@@ -2260,6 +2370,7 @@ a,
     // ================= КОНСОЛЬ =================
     function openConsole() {
       if (!currentUser) return;
+      hideMemeSuggestions();
       document.getElementById("chat-screen").classList.add("hidden");
       document.getElementById("console-screen").classList.remove("hidden");
       document.getElementById("console-prompt").textContent = currentUser.nick + ">";
@@ -2267,7 +2378,7 @@ a,
 
       const out = document.getElementById("console-output");
       if (!out.innerHTML) {
-        printConsole("WorldChat OS [Version 2.1 - Cloud]\nВведите /help для просмотра доступных команд.\n");
+        printConsole("WorldChat OS [Version 2.2 - Cloud]\nВведите /help для просмотра доступных команд.\n");
       }
     }
 
@@ -2345,6 +2456,7 @@ a,
         helpText += "  /setrang [название] — сменить активное звание\n";
         helpText += "  /profile [ник] — профиль пользователя (имя, уровень, звание)\n";
         helpText += "  В чате/личке: !рулетка [вар1] [вар2] ... — колесо судьбы\n";
+        helpText += "  В чате/личке: !meme [текст] — подсказка мемов\n";
         if (role !== "guest") {
           helpText += "  /redpin [старый_пин] [новый_пин] — сменить ПИН-код\n";
           helpText += "  /delack [пин] — удалить свой аккаунт навсегда\n";
@@ -2705,7 +2817,7 @@ a,
 
     function escapeHtml(str) {
       return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-        }
+    }
 
     document.addEventListener("contextmenu", (e) => {
       if (e.target.closest("button, a, .btn-box, .drawer-handle, .dm-user-btn, .drawer-link-btn")) {
