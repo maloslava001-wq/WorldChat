@@ -1598,6 +1598,14 @@
       if (overlay) overlay.classList.add("hidden");
     }
 
+    function pickGuaranteedLiveChamber(firedList = []) {
+      const firedSet = new Set(Array.isArray(firedList) ? firedList : []);
+      const remaining = [0, 1, 2, 3, 4, 5].filter(idx => !firedSet.has(idx));
+      if (remaining.length === 0) return 0;
+      if (remaining.length === 1) return remaining[0];
+      return remaining[pickRandomIndex(remaining.length)];
+    }
+
     async function startRussianDuelInDm() {
       if (!currentUser || !currentUser.key || !activeDmPeerKey) {
         alert("Русская рулетка (!duel) доступна только в личном чате с собеседником.");
@@ -1627,7 +1635,7 @@
         loserNick: null,
         winnerKey: null,
         winnerNick: null,
-        lastActionText: `${currentUser.nick} начал русскую рулетку`,
+        lastActionText: `${currentUser.nick} начал русскую рулетку (1 боевой на барабан)`,
         rewardClaimedBy: {},
         updatedAt: now
       };
@@ -1648,6 +1656,121 @@
         seenBy: seenMap
       });
     }
+
+    async function handleRrShoot(mode, isAutoTimeout = false) {
+      if (!currentRrGameId || !currentUser) return;
+      const game = cloudRrGames[currentRrGameId];
+      if (!game || game.status !== "active") return;
+      if (game.turnKey !== currentUser.key) return;
+
+      clearRrTimers();
+
+      const isCreatorUser = !currentUser.isGuest && cloudUsers[currentUser.key] && cloudUsers[currentUser.key].role === "creator";
+      const isCreatorOpp = activeDmPeerKey && cloudUsers[activeDmPeerKey] && cloudUsers[activeDmPeerKey].role === "creator";
+      const opponentKey = game.playerAKey === currentUser.key ? game.playerBKey : game.playerAKey;
+      const opponentNick = game.playerAKey === currentUser.key ? game.playerBNick : game.playerANick;
+
+      const firedList = Array.isArray(game.firedChambers) ? [...game.firedChambers] : [];
+      const guaranteedLive = pickGuaranteedLiveChamber(firedList);
+      const chamber1 = Number(game.currentChamber || 0) % 6;
+      if (!firedList.includes(chamber1)) firedList.push(chamber1);
+
+      const now = Date.now();
+
+      if (mode !== "opponent") {
+        let hitSelf = chamber1 === guaranteedLive;
+        if (hitSelf && isCreatorUser) hitSelf = false;
+
+        if (hitSelf) {
+          const finishText = `ВЫСТРЕЛ В СЕБЯ! ${currentUser.nick} выбыл. Победил ${opponentNick} (+${RR_WIN_XP} баллов)!`;
+          await db.ref(`rrGames/${game.roomKey}/${game.id}`).update({
+            currentChamber: (chamber1 + 1) % 6,
+            firedChambers: firedList,
+            liveChamber: guaranteedLive,
+            status: "finished",
+            loserKey: currentUser.key,
+            loserNick: currentUser.nick,
+            winnerKey: opponentKey,
+            winnerNick: opponentNick,
+            lastActionText: finishText,
+            updatedAt: now
+          });
+          return;
+        }
+
+        const prefix = isAutoTimeout
+          ? `Время вышло! ${currentUser.nick} выбрал себя — холостой!`
+          : `${currentUser.nick} выстрелил в себя — холостой!`;
+
+        await db.ref(`rrGames/${game.roomKey}/${game.id}`).update({
+          currentChamber: (chamber1 + 1) % 6,
+          firedChambers: firedList,
+          liveChamber: guaranteedLive,
+          turnKey: opponentKey,
+          turnNick: opponentNick,
+          turnDeadline: now + RR_TURN_SECONDS * 1000,
+          lastActionText: `${prefix} Ход переходит к ${opponentNick}.`,
+          updatedAt: now
+        });
+        return;
+      }
+
+      let hitOpponent = chamber1 === guaranteedLive;
+      if (hitOpponent && isCreatorOpp) hitOpponent = false;
+
+      if (hitOpponent) {
+        const finishText = `ВЫСТРЕЛ В ПРОТИВНИКА! ${opponentNick} выбыл. Победил ${currentUser.nick} (+${RR_WIN_XP} баллов)!`;
+        await db.ref(`rrGames/${game.roomKey}/${game.id}`).update({
+          currentChamber: (chamber1 + 1) % 6,
+          firedChambers: firedList,
+          liveChamber: guaranteedLive,
+          status: "finished",
+          loserKey: opponentKey,
+          loserNick: opponentNick,
+          winnerKey: currentUser.key,
+          winnerNick: currentUser.nick,
+          lastActionText: finishText,
+          updatedAt: now
+        });
+        return;
+      }
+
+      const guaranteedLiveAfterFirst = pickGuaranteedLiveChamber(firedList);
+      const chamber2 = (chamber1 + 1) % 6;
+      if (!firedList.includes(chamber2)) firedList.push(chamber2);
+
+      let hitSelfSecond = chamber2 === guaranteedLiveAfterFirst;
+      if (hitSelfSecond && isCreatorUser) hitSelfSecond = false;
+
+      if (hitSelfSecond) {
+        const finishText = `В ${opponentNick} холостой, а при выстреле в себя сработал боевой! ${currentUser.nick} выбыл. Победил ${opponentNick} (+${RR_WIN_XP} баллов)!`;
+        await db.ref(`rrGames/${game.roomKey}/${game.id}`).update({
+          currentChamber: (chamber2 + 1) % 6,
+          firedChambers: firedList,
+          liveChamber: guaranteedLiveAfterFirst,
+          status: "finished",
+          loserKey: currentUser.key,
+          loserNick: currentUser.nick,
+          winnerKey: opponentKey,
+          winnerNick: opponentNick,
+          lastActionText: finishText,
+          updatedAt: now
+        });
+        return;
+      }
+
+      await db.ref(`rrGames/${game.roomKey}/${game.id}`).update({
+        currentChamber: (chamber2 + 1) % 6,
+        firedChambers: firedList,
+        liveChamber: guaranteedLiveAfterFirst,
+        turnKey: opponentKey,
+        turnNick: opponentNick,
+        turnDeadline: now + RR_TURN_SECONDS * 1000,
+        lastActionText: `В ${opponentNick} холостой, затем в себя — тоже холостой! Ход переходит к ${opponentNick}.`,
+        updatedAt: now
+      });
+    }
+
 
     async function handleRrShoot(mode, isAutoTimeout = false) {
       if (!currentRrGameId || !currentUser) return;
