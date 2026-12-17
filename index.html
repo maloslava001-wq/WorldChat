@@ -300,6 +300,38 @@
       color: #000000;
     }
 
+    /* Карточка рулетки в чате */
+    .roulette-card {
+      align-self: flex-start;
+      border: 3px solid #000000;
+      background: #fafafa;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 100%;
+    }
+
+    .roulette-header {
+      font-size: 14px;
+      color: #222222;
+      font-weight: bold;
+    }
+
+    .roulette-canvas {
+      display: block;
+      width: 220px;
+      height: 220px;
+      max-width: 100%;
+    }
+
+    .roulette-result {
+      font-size: 15px;
+      font-weight: bold;
+      color: #000000;
+      min-height: 20px;
+    }
+
     .btn-delete-msg {
       display: inline-flex;
       align-items: center;
@@ -797,6 +829,26 @@
     const ONLINE_TTL_MS = 45 * 1000;
     const CREATOR_NICK = "VL";
 
+    const LEVEL_RANKS = [
+      { level: 1, title: "Новичок" },
+      { level: 10, title: "Глупыш" },
+      { level: 30, title: "Участник" },
+      { level: 50, title: "Нормис" },
+      { level: 67, title: "СИКСЕВЕН" },
+      { level: 80, title: "Крутой" },
+      { level: 100, title: "Ветеран I" },
+      { level: 200, title: "Ветеран II" },
+      { level: 300, title: "Ветеран III" },
+      { level: 500, title: "Один такой" },
+      { level: 1000, title: "WorldChat" }
+    ];
+
+    const WHEEL_COLORS = [
+      "#00ff88", "#00b8ff", "#ffbe0b", "#ff595e",
+      "#9b5de5", "#00bbf9", "#f15bb5", "#38b000",
+      "#ff9f1c", "#4cc9f0"
+    ];
+
     let currentUser = null;
     let cmdHistory = [];
     let cmdIndex = -1;
@@ -821,6 +873,23 @@
 
     let activeDeleteMsgId = null;
     let deleteMenuHideTimer = null;
+
+    let spunRouletteIds = new Set();
+    let finishedRouletteResults = {};
+
+    function getLevelFromXp(xp = 0) {
+      return Math.floor(Number(xp || 0) / 100) + 1;
+    }
+
+    function getTitleByLevel(level = 1) {
+      let title = LEVEL_RANKS[0].title;
+      for (const item of LEVEL_RANKS) {
+        if (level >= item.level) {
+          title = item.title;
+        }
+      }
+      return title;
+    }
 
     function sanitizeKey(str) {
       return encodeURIComponent(str.trim().toLowerCase()).replace(/\./g, "%2E");
@@ -1533,7 +1602,7 @@
       if (!u) return;
 
       xpWrap.classList.remove("hidden");
-      const level = Math.floor((u.xp || 0) / 100) + 1;
+      const level = getLevelFromXp(u.xp || 0);
       const progress = (u.xp || 0) % 100;
 
       let badge = "";
@@ -1556,8 +1625,8 @@
 
       const oldXp = u.xp || 0;
       const newXp = oldXp + amount;
-      const oldLvl = Math.floor(oldXp / 100) + 1;
-      const newLvl = Math.floor(newXp / 100) + 1;
+      const oldLvl = getLevelFromXp(oldXp);
+      const newLvl = getLevelFromXp(newXp);
 
       try {
         await db.ref("users/" + currentUser.key + "/xp").set(newXp);
@@ -1590,6 +1659,120 @@
       }
     }
 
+    // ================= РУЛЕТКА (!рулетка) =================
+    function parseRouletteOptions(rawInput) {
+      const body = rawInput.replace(/^!рулетка\s*/i, "").trim();
+      if (!body) return [];
+
+      if (body.includes("|")) {
+        return body
+          .split("|")
+          .map(s => s.trim())
+          .filter(Boolean);
+      }
+
+      const matches = body.match(/"([^"]+)"|'([^']+)'|(\S+)/g) || [];
+      return matches.map(token => token.replace(/^["']|["']$/g, "").trim()).filter(Boolean);
+    }
+
+    function pickRandomIndex(length) {
+      if (window.crypto && window.crypto.getRandomValues) {
+        const arr = new Uint32Array(1);
+        window.crypto.getRandomValues(arr);
+        return arr[0] % length;
+      }
+      return Math.floor(Math.random() * length);
+    }
+
+    function drawRouletteWheel(canvas, options, angleRad, winnerIndex = null) {
+      const ctx = canvas.getContext("2d");
+      const size = canvas.width;
+      const cx = size / 2;
+      const cy = size / 2;
+      const radius = cx - 8;
+      const sliceAngle = (Math.PI * 2) / options.length;
+
+      ctx.clearRect(0, 0, size, size);
+
+      options.forEach((label, i) => {
+        const start = angleRad + i * sliceAngle;
+        const end = start + sliceAngle;
+
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, radius, start, end);
+        ctx.closePath();
+        ctx.fillStyle = WHEEL_COLORS[i % WHEEL_COLORS.length];
+        ctx.fill();
+        ctx.lineWidth = winnerIndex === i ? 4 : 2;
+        ctx.strokeStyle = winnerIndex === i ? "#000000" : "#0b0f14";
+        ctx.stroke();
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(start + sliceAngle / 2);
+        ctx.fillStyle = "#080b0f";
+        ctx.font = "bold 12px monospace";
+        ctx.textAlign = "right";
+        const shortLabel = label.length > 13 ? label.slice(0, 12) + "…" : label;
+        ctx.fillText(shortLabel, radius - 10, 4);
+        ctx.restore();
+      });
+
+      // Указатель сверху (12 часов)
+      ctx.beginPath();
+      ctx.moveTo(cx, 12);
+      ctx.lineTo(cx - 9, 0);
+      ctx.lineTo(cx + 9, 0);
+      ctx.closePath();
+      ctx.fillStyle = "#000000";
+      ctx.fill();
+    }
+
+    function getFinalWheelAngle(optionsCount, winnerIndex) {
+      const sliceAngle = (Math.PI * 2) / optionsCount;
+      const targetSectorCenter = winnerIndex * sliceAngle + sliceAngle / 2;
+      const extraSpins = 5 * Math.PI * 2;
+      return extraSpins - Math.PI / 2 - targetSectorCenter;
+    }
+
+    function animateRouletteCard(msg, canvas, resultEl) {
+      const options = Array.isArray(msg.options) ? msg.options : [];
+      const winnerIndex = Number(msg.winnerIndex || 0);
+      const winnerText = msg.winner || options[winnerIndex] || "";
+      const finalAngle = getFinalWheelAngle(options.length, winnerIndex);
+
+      if (spunRouletteIds.has(msg.id) || finishedRouletteResults[msg.id]) {
+        drawRouletteWheel(canvas, options, finalAngle, winnerIndex);
+        resultEl.textContent = `Выпало: ${winnerText}`;
+        return;
+      }
+
+      spunRouletteIds.add(msg.id);
+      resultEl.textContent = "Крутится...";
+
+      const duration = 2600;
+      const startTime = performance.now();
+
+      function step(now) {
+        const elapsed = now - startTime;
+        const t = Math.min(elapsed / duration, 1);
+        const eased = 1 - Math.pow(1 - t, 3);
+        const currentAngle = finalAngle * eased;
+
+        drawRouletteWheel(canvas, options, currentAngle, t === 1 ? winnerIndex : null);
+
+        if (t < 1) {
+          requestAnimationFrame(step);
+        } else {
+          finishedRouletteResults[msg.id] = winnerText;
+          resultEl.textContent = `Выпало: ${winnerText}`;
+        }
+      }
+
+      requestAnimationFrame(step);
+    }
+
     async function sendMessage() {
       const input = document.getElementById("chat-input");
       const text = input.value.trim();
@@ -1620,6 +1803,27 @@
             ts: Date.now(),
             seenBy: seenMap
           });
+        } else if (/^!рулетка(?:\s|$)/i.test(text)) {
+          const options = parseRouletteOptions(text);
+          if (options.length < 2) {
+            alert("Нужно минимум 2 варианта. Пример: !рулетка чай кофе сок");
+            return;
+          }
+          if (options.length > 10) {
+            alert("Максимум 10 вариантов за один запуск рулетки.");
+            return;
+          }
+          const winnerIndex = pickRandomIndex(options.length);
+          await db.ref("messages").push({
+            type: "roulette",
+            nick: currentUser.nick,
+            role: role,
+            options: options,
+            winnerIndex: winnerIndex,
+            winner: options[winnerIndex],
+            ts: Date.now()
+          });
+          await addXP(1);
         } else {
           await db.ref("messages").push({
             type: "user",
@@ -1766,6 +1970,62 @@
         cloudMessages.forEach(m => {
           if (m.type === "system") {
             appendSystemLine(area, m.text);
+          } else if (m.type === "roulette") {
+            const card = document.createElement("div");
+            card.className = "roulette-card";
+
+            let lastTapTime = 0;
+            card.addEventListener("dblclick", (e) => {
+              if (e.target.closest(".btn-delete-msg")) return;
+              e.preventDefault();
+              triggerMessageDoubleAction(m, false);
+            });
+
+            card.addEventListener("pointerup", (e) => {
+              if (e.pointerType !== "touch" || e.target.closest(".btn-delete-msg")) return;
+              const nowTap = Date.now();
+              if (nowTap - lastTapTime < 350) {
+                e.preventDefault();
+                lastTapTime = 0;
+                triggerMessageDoubleAction(m, false);
+              } else {
+                lastTapTime = nowTap;
+              }
+            });
+
+            const header = document.createElement("div");
+            header.className = "roulette-header";
+            let badge = "";
+            if (m.role === "creator") badge = ` <span class="role-creator">(Создатель)</span>`;
+            else if (m.role === "admin") badge = ` <span class="role-admin">(Админ)</span>`;
+            header.innerHTML = `Рулетка от ${escapeHtml(m.nick)}${badge}`;
+
+            const canvas = document.createElement("canvas");
+            canvas.className = "roulette-canvas";
+            canvas.width = 220;
+            canvas.height = 220;
+
+            const resultEl = document.createElement("div");
+            resultEl.className = "roulette-result";
+
+            card.appendChild(header);
+            card.appendChild(canvas);
+            card.appendChild(resultEl);
+
+            if (activeDeleteMsgId === m.id && canDeleteMessage(m, false)) {
+              const delBtn = document.createElement("button");
+              delBtn.type = "button";
+              delBtn.className = "btn-delete-msg";
+              delBtn.textContent = "удалить";
+              delBtn.onclick = (e) => {
+                e.stopPropagation();
+                deleteMessageById(m.id, null);
+              };
+              card.appendChild(delBtn);
+            }
+
+            area.appendChild(card);
+            animateRouletteCard(m, canvas, resultEl);
           } else {
             const row = document.createElement("div");
             row.className = "msg-row";
@@ -1956,7 +2216,9 @@
       if (cmd === "/help") {
         let helpText = "Доступные команды:\n";
         helpText += "  /help — список доступных команд\n";
+        helpText += "  /top — топ игроков по уровням\n";
         helpText += "  /profile [ник] — профиль пользователя (имя, уровень, звание)\n";
+        helpText += "  В чате: !рулетка [вар1] [вар2] ... — колесо судьбы\n";
         if (role !== "guest") {
           helpText += "  /redpin [старый_пин] [новый_пин] — сменить ПИН-код\n";
           helpText += "  /delack [пин] — удалить свой аккаунт навсегда\n";
@@ -1980,6 +2242,38 @@
         return;
       }
 
+      if (cmd === "/top") {
+        const players = Object.entries(cloudUsers || {})
+          .filter(([, u]) => u && u.nick)
+          .map(([, u]) => {
+            const xp = Number(u.xp || 0);
+            const level = getLevelFromXp(xp);
+            return {
+              nick: u.nick,
+              xp: xp,
+              level: level,
+              title: getTitleByLevel(level)
+            };
+          })
+          .sort((a, b) => {
+            if (b.level !== a.level) return b.level - a.level;
+            return b.xp - a.xp;
+          })
+          .slice(0, 10);
+
+        if (players.length === 0) {
+          printConsole("В топе пока никого нет.");
+          return;
+        }
+
+        let topText = "=== ТОП ПО УРОВНЯМ ===\n";
+        players.forEach((p, idx) => {
+          topText += `#${idx + 1} ${p.nick} — lvl.${p.level} (${p.xp} xp) [${p.title}]\n`;
+        });
+        printConsole(topText.trimEnd());
+        return;
+      }
+
       if (cmd === "/profile") {
         const targetName = parts.slice(1).join(" ") || currentUser.nick;
         if (targetName.toLowerCase().startsWith("гость")) {
@@ -1992,9 +2286,9 @@
           return;
         }
         const u = cloudUsers[key];
-        const lvl = Math.floor((u.xp || 0) / 100) + 1;
+        const lvl = getLevelFromXp(u.xp || 0);
         const pts = (u.xp || 0) % 100;
-        const rankName = u.role === "creator" ? "Создатель" : (u.role === "admin" ? "Админ" : "Игрок");
+        const rankName = u.role === "creator" ? "Создатель" : (u.role === "admin" ? "Админ" : getTitleByLevel(lvl));
         printConsole(`Имя: ${u.nick}\nУровень: ${lvl} (${pts}/100 баллов)\nЗвание: ${rankName}\nСтатус: ${u.banned ? "ЗАБАНЕН" : "Активен"}`);
         return;
       }
